@@ -11,14 +11,14 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<script src="config.js?v=202612291158"></script>
+<script src="config.js?v=202612291219"></script>
 <script>
 /* ===== NE Stock GitHub app: google.script.run -> NE Stock API (fetch) =====
    Screen e j chhe je Apps Script ma chhe. Fakt server sathe vaat fetch thi thay chhe.
    Server: NE_GhApp.gs (doPost, app:'ne-stock'). PIN e j, niyam server na j. */
 (function(){
   var API=(window.NE_STOCK_CONFIG||{}).API_URL||'';
-  var BUILD='202612291158';
+  var BUILD='202612291219';
   window.NE_GH={ build:BUILD, api:!!API };
   function err_(m){ var e=new Error(m); e.name='ScriptError'; return e; }
   function call(fn,args,ok,fail,uo){
@@ -6137,6 +6137,7 @@ html.ne-phone #toast{bottom:calc(92px + env(safe-area-inset-bottom)) !important}
    1. Login yaad: aaj na divas mate aa phone par PIN yaad rahe (Logout ke khoto PIN thi nikli jay).
    2. Stock list jaldi: chhelli vaar no stock turant dekhay, taju pachhal thi aave.
    3. Aaje dhyan ginti: board aave pachhi lal/pila ginti fari gani.
+   4. Challan save thata j phone par WhatsApp party na number sathe khule (Send tame j dabavo).
    Server na niyam ke data ma koi badlav nathi. */
 (function(){
   if(window.__nePlus) return; window.__nePlus=true;
@@ -6201,6 +6202,41 @@ html.ne-phone #toast{bottom:calc(92px + env(safe-area-inset-bottom)) !important}
         if(STOCK!==cachedRef){ note(false);
           if(STOCK && STOCK.length && STOCK!==savedRef && hasU() && typeof writeCache_==='function'){ savedRef=STOCK; writeCache_('stock_'+U.pin, STOCK); } }
       });
+      return r;
+    };
+  }
+
+  // ---------- 4. challan bane etle WhatsApp pote khule (phone par) ----------
+  function waDeep(u){
+    try{ var x=new URL(u, location.href), ph='', tx=x.searchParams.get('text')||'';
+      if(/(^|\.)wa\.me$/i.test(x.hostname)) ph=x.pathname.replace(/\D/g,'');
+      else if(/whatsapp\.com$/i.test(x.hostname)) ph=(x.searchParams.get('phone')||'').replace(/\D/g,'');
+      if(ph.length<10) return null;
+      return 'whatsapp://send?phone='+ph+'&text='+encodeURIComponent(tx);
+    }catch(e){ return null; }
+  }
+  function autoWa(c){
+    if(!c || !c.waUrl || !c.mobile || c.status==='CANCELLED') return;
+    if(!document.documentElement.classList.contains('ne-phone')) return;   // computer par button j
+    var btn=null, as=document.querySelectorAll('#modalBody a');
+    for(var i=0;i<as.length;i++){ if(as[i].getAttribute('href')===c.waUrl){ btn=as[i]; break; } }
+    var d=waDeep(c.waUrl), left=false;
+    function onVis(){ if(document.visibilityState==='hidden') left=true; }
+    document.addEventListener('visibilitychange',onVis);
+    if(d){ try{ window.location.href=d; }catch(e){} }
+    setTimeout(function(){
+      document.removeEventListener('visibilitychange',onVis);
+      if(!left && btn){                     // phone e pote na kholyu: motu button
+        btn.textContent='WhatsApp kholva aahi dabavo';
+        btn.style.fontSize='18px'; btn.style.padding='18px'; btn.style.background='#1e8e3e'; btn.style.color='#fff';
+      }
+    },1800);
+  }
+  if(typeof window.showChallan_==='function'){
+    var _sc=window.showChallan_;
+    window.showChallan_=function(c,fromSave){
+      var r=_sc.apply(this,arguments);
+      if(fromSave) safe(function(){ autoWa(c); });
       return r;
     };
   }

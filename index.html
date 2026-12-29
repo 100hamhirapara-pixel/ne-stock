@@ -11,15 +11,15 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<script src="config.js?v=202612291247"></script>
+<script src="config.js?v=202612291322"></script>
 <script>
 /* ===== NE Stock GitHub app: google.script.run -> NE Stock API (fetch) =====
    Screen e j chhe je Apps Script ma chhe. Fakt server sathe vaat fetch thi thay chhe.
    Server: NE_GhApp.gs (doPost, app:'ne-stock'). PIN e j, niyam server na j. */
 (function(){
   var API=(window.NE_STOCK_CONFIG||{}).API_URL||'';
-  var BUILD='202612291247';
-  window.NE_GH={ build:BUILD, api:!!API };
+  var BUILD='202612291322';
+  window.NE_GH={ build:BUILD, api:!!API, hooks:{} };
   function err_(m){ var e=new Error(m); e.name='ScriptError'; return e; }
   function call(fn,args,ok,fail,uo){
     if(!API){ setTimeout(function(){ fail&&fail(err_('config.js ma API_URL nathi'),uo); },0); return; }
@@ -48,9 +48,12 @@
       if(k==='withFailureHandler') return function(h){ return runner(ok,h,uo); };
       if(k==='withUserObject') return function(o){ return runner(ok,fail,o); };
       if(typeof k!=='string') return undefined;
-      return function(){ call(k,Array.prototype.slice.call(arguments),ok,fail,uo); };
+      return function(){ var a=Array.prototype.slice.call(arguments), h=window.NE_GH.hooks[k];
+        if(typeof h==='function'){ try{ h(a,ok,fail,uo,function(a2,ok2,fail2){ call(k,a2,ok2,fail2,uo); }); return; }catch(e){} }
+        call(k,a,ok,fail,uo); };
     }});
   }
+  window.NE_GH.raw=function(fn,args,ok,fail){ call(fn,args,ok,fail); };
   window.google={ script:{ run:runner(null,null,undefined),
     host:{ close:function(){}, setHeight:function(){}, setWidth:function(){}, editor:{ focus:function(){} } } } };
 
@@ -5792,6 +5795,16 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       setTimeout(go,45000);
     });
   }
+  window.__nsQrOne=function(x){
+    showModal('<div style="font-weight:700;font-size:16px">QR sticker</div>'+
+      '<div class="sub2" style="margin:8px 0">'+E(x.name)+' &middot; '+E(x.sku)+'</div>'+
+      '<label style="display:block;margin:8px 0 4px">Ketla sticker joie?</label>'+
+      '<input type="number" id="nsQrN" min="1" max="24" value="1" inputmode="numeric" style="width:100%">'+
+      '<button class="btn n7opt" id="nsQrGo" style="margin-top:10px">Print karo</button><button class="btn2 n7opt" id="nsQrNo">Bandh</button>');
+    el('nsQrNo').onclick=hideModal;
+    el('nsQrGo').onclick=function(){ var n=Math.max(1,Math.min(24,parseInt(el('nsQrN').value,10)||1)), L=[];
+      for(var i=0;i<n;i++) L.push(x); printQr(L); };
+  };
 
   // =========================================================
   // 9. Challan par Vyapar bill no
@@ -6301,9 +6314,12 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
 #scHome .tiles .tile.ns-dup{display:none !important}
 #entryHead .tabs.ns-dir{display:none !important}
 /* 10. Scan search box ni andar */
-#n5Box{position:relative}
-#n5Box #n5Q{padding-right:96px}
-#n5Box #n7ScHm{position:absolute;right:46px;top:6px;height:36px;min-height:36px;margin:0;padding:0 10px;font-size:13px;border-radius:10px;z-index:2}
+#n5Box{position:relative;padding-right:58px}
+#n5Box #n5X{right:64px !important}
+#n5Box #n5R{margin-right:-58px}
+#n5Box #n7ScHm{position:absolute;right:0;top:0;width:50px;height:48px;min-height:48px;margin:0 !important;padding:0;border-radius:12px;border:0;background:#1e8e3e;color:#fff;display:flex;align-items:center;justify-content:center;z-index:2}
+#n5Box #n7ScHm svg{width:26px;height:26px}
+#n5Box #n7ScHm{background:#1e8e3e !important;color:#fff !important;border:0 !important;box-shadow:none !important;width:50px !important;height:48px !important;min-width:0 !important}
 /* 11. motaa button par vadhara na badge nahi */
 #neBig .n6tag{display:none !important}
 /* 12. item vagar Save dhundhlu */
@@ -6486,5 +6502,112 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
 #n7Print .lab.nsq .k{font-weight:700;font-size:10pt;margin-top:auto}
 #n7Print .lab.nsq .u{font-size:7pt;color:#333}
 </style>
+
+<!-- NE STOCK PLUS 3: photo cache, scan button icon, ek item no QR sticker -->
+<style>
+#nsCardAct{display:flex;justify-content:flex-end;margin:0 0 8px}
+#nsCardAct button{display:inline-flex;align-items:center;gap:6px}
+#nsCardAct svg{width:18px;height:18px}
+</style>
+<script>
+(function(){
+  if(window.__nePlus3) return; window.__nePlus3=1;
+  var G=window.NE_GH||{}; if(!G.hooks || !G.raw) return;
+  var el=function(i){ return document.getElementById(i); };
+  var hasU=function(){ return typeof U!=='undefined' && U && U.pin; };
+
+  // ---------- 1. item photo: phone ma sachvi rakho (IndexedDB), pachhi turant ----------
+  var TH={}, FLY={};
+  var dbP=new Promise(function(res){
+    try{ var rq=indexedDB.open('nsStock',1);
+      rq.onupgradeneeded=function(){ rq.result.createObjectStore('th'); };
+      rq.onsuccess=function(){ res(rq.result); }; rq.onerror=function(){ res(null); };
+    }catch(e){ res(null); }
+  });
+  var ready=dbP.then(function(db){
+    if(!db) return;
+    return new Promise(function(res){
+      try{ var c=db.transaction('th','readonly').objectStore('th').openCursor();
+        c.onsuccess=function(){ var k=c.result; if(k){ TH[k.key]=k.value; k.continue(); } else res(); };
+        c.onerror=function(){ res(); };
+      }catch(e){ res(); }
+    });
+  });
+  function put(map){
+    dbP.then(function(db){ if(!db) return; try{ var st=db.transaction('th','readwrite').objectStore('th');
+      Object.keys(map).forEach(function(k){ st.put(map[k],k); }); }catch(e){} });
+  }
+  function getThumbs(u,skus){
+    return ready.then(function(){
+      var need=skus.filter(function(s){ return !(s in TH) && !FLY[s]; });
+      for(var i=0;i<need.length;i+=60) (function(part){
+        var p=new Promise(function(res){
+          G.raw('ln3Thumbs',[u,part],function(r){ r=r||{}; var m={};
+            part.forEach(function(s){ TH[s]=r[s]||''; m[s]=TH[s]; delete FLY[s]; }); put(m); res(); },
+            function(){ part.forEach(function(s){ delete FLY[s]; }); res(); });
+        });
+        part.forEach(function(s){ FLY[s]=p; });
+      })(need.slice(i,i+60));
+      var ps=[]; skus.forEach(function(s){ if(FLY[s] && ps.indexOf(FLY[s])<0) ps.push(FLY[s]); });
+      return Promise.all(ps).then(function(){ var o={}; skus.forEach(function(s){ if(TH[s]) o[s]=TH[s]; }); return o; });
+    });
+  }
+  G.hooks.ln3Thumbs=function(a,ok,fail,uo){
+    getThumbs(a[0],(a[1]||[]).slice()).then(function(o){ if(ok) ok(o,uo); },function(e){ if(fail) fail(e,uo); });
+  };
+  // moto photo (item card): aa session ma ek j var lavo
+  var PH={};
+  G.hooks.ln2Photo=function(a,ok,fail,uo,real){
+    var s=a[1];
+    if(PH[s]){ setTimeout(function(){ if(ok) ok(PH[s],uo); },0); return; }
+    real(a,function(r){ if(r && r.src) PH[s]=r; if(ok) ok(r,uo); },fail);
+  };
+  // login pachhi pachhal thi badha item na photo lai lo (divas ma ek var, photo vagar na fari tapaso)
+  function prefetch(){
+    if(!hasU() || typeof readCache_!=='function') return;
+    var rows=readCache_('stock_'+U.pin)||[]; if(!rows.length) return;
+    var at=+localStorage.getItem('nsThAt')||0, old=Date.now()-at>86400000;
+    ready.then(function(){
+      if(old){ var m={}; Object.keys(TH).forEach(function(k){ if(!TH[k]) delete TH[k]; }); }
+      var codes=rows.map(function(r){ return r.code; }).filter(function(c){ return c && !(c in TH); });
+      if(!codes.length) return;
+      getThumbs(U,codes).then(function(){ try{ localStorage.setItem('nsThAt',String(Date.now())); }catch(e){} });
+    });
+  }
+  var tries=0, iv=setInterval(function(){ if(hasU() && typeof readCache_==='function' && (readCache_('stock_'+U.pin)||[]).length){ clearInterval(iv); setTimeout(prefetch,3000); } else if(++tries>120) clearInterval(iv); },1000);
+
+  // ---------- 2. Scan button: shodho ni baju, QR icon ----------
+  var QRICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3"/><path d="M16 4h3a1 1 0 0 1 1 1v3"/><path d="M20 16v3a1 1 0 0 1-1 1h-3"/><path d="M8 20H5a1 1 0 0 1-1-1v-3"/><rect x="8" y="8" width="3" height="3"/><rect x="13" y="8" width="3" height="3"/><rect x="8" y="13" width="3" height="3"/><path d="M13 13h3v3"/></svg>';
+  function fixScan(){ var b=el('n7ScHm'); if(b && !b.getAttribute('data-ns')){ b.setAttribute('data-ns','1'); b.innerHTML=QRICON; b.setAttribute('aria-label','QR scan'); b.title='QR scan'; } }
+
+  // ---------- 3. item card par ek item no QR sticker ----------
+  var TAG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20v.01M17 20h4v-3"/></svg>';
+  var CUR=null;
+  function rowOf(sku){
+    var rows=(typeof STOCK!=='undefined' && STOCK && STOCK.length)? STOCK : (hasU() && typeof readCache_==='function' ? (readCache_('stock_'+U.pin)||[]) : []);
+    for(var i=0;i<rows.length;i++) if(rows[i].code===sku) return rows[i];
+    return null;
+  }
+  function cardBtn(sku){
+    var sc=el('scCard'), body=el('cardBody'); if(!sc || !body) return;
+    var r=rowOf(sku); CUR=r?{ sku:r.code, name:r.name, unit:r.unit||'', bin:r.bin||'' }:null;
+    var a=el('nsCardAct');
+    if(!a){ a=document.createElement('div'); a.id='nsCardAct'; sc.insertBefore(a,body); }
+    a.innerHTML=CUR && typeof window.__nsQrOne==='function'?'<button class="btn2 btn-sm" id="nsCardQr">'+TAG+' QR sticker</button>':'';
+    var b=el('nsCardQr'); if(b) b.onclick=function(){ if(CUR) window.__nsQrOne(CUR); };
+  }
+  if(typeof window.openCard==='function'){
+    var oc=window.openCard;
+    window.openCard=function(sku){ var r=oc.apply(this,arguments); try{ cardBtn(sku); }catch(e){} return r; };
+  }
+
+  if(window.MutationObserver){
+    var busy=false;
+    new MutationObserver(function(){ if(busy) return; busy=true; setTimeout(function(){ try{ fixScan(); }catch(e){} busy=false; },60); })
+      .observe(document.body,{childList:true,subtree:true});
+  }
+  fixScan();
+})();
+</script>
 
 </html>  

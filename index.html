@@ -11,14 +11,14 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<script src="config.js?v=202612290938"></script>
+<script src="config.js?v=202612291113"></script>
 <script>
 /* ===== NE Stock GitHub app: google.script.run -> NE Stock API (fetch) =====
    Screen e j chhe je Apps Script ma chhe. Fakt server sathe vaat fetch thi thay chhe.
    Server: NE_GhApp.gs (doPost, app:'ne-stock'). PIN e j, niyam server na j. */
 (function(){
   var API=(window.NE_STOCK_CONFIG||{}).API_URL||'';
-  var BUILD='202612290938';
+  var BUILD='202612291113';
   window.NE_GH={ build:BUILD, api:!!API };
   function err_(m){ var e=new Error(m); e.name='ScriptError'; return e; }
   function call(fn,args,ok,fail,uo){
@@ -589,7 +589,7 @@ function modeOk_(m){
 }
 
 function clearLocal_(){
-  try{ Object.keys(localStorage).forEach(function(k){ if(k.indexOf('ne_')===0) localStorage.removeItem(k); }); }catch(e){}
+  try{ Object.keys(localStorage).forEach(function(k){ if(k.indexOf('ne_')===0 && k!=='ne_token' && k!=='ne_user') localStorage.removeItem(k); }); }catch(e){}
 }
 function logout(){
   if(!confirm('Log out '+(U?U.name:'')+'?')) return;
@@ -4179,7 +4179,7 @@ function askReset(){
     google.script.run.withSuccessHandler(function(r){
       closeModal();
       STATS_CACHE=null; STATS_AT=0; RECENT=[]; RECENT_AT=0;
-      try{ Object.keys(localStorage).forEach(function(k){ if(k.indexOf('ne_')===0 && k.indexOf('stats_')>-1) localStorage.removeItem(k); }); }catch(e){}
+      try{ Object.keys(localStorage).forEach(function(k){ if(k.indexOf('ne_')===0 && k!=='ne_token' && k!=='ne_user' && k.indexOf('stats_')>-1) localStorage.removeItem(k); }); }catch(e){}
       toast('Done - '+(r.cleared.Stock_Ledger||0)+' entries removed, '+r.items+' items now at zero'+
             (r.demoRemoved?', demo removed':''), true);
       google.script.run.withSuccessHandler(function(b){ BOOT=b; writeCache_('boot_'+U.pin,b); goHome(); })

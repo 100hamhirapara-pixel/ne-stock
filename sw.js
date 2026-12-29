@@ -1,6 +1,6 @@
 // NE Stock GitHub app - service worker. VERSION dar build ma badlay chhe (aapoaap).
-const VERSION = 'ne-stock-202612290938';
-const SHELL = ['./', './index.html', './config.js?v=202612290938', './manifest.json', './icon-192.png', './icon-512.png'];
+const VERSION = 'ne-stock-202612291113';
+const SHELL = ['./', './index.html', './config.js?v=202612291113', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

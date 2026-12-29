@@ -11,14 +11,14 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<script src="config.js?v=202612291239"></script>
+<script src="config.js?v=202612291247"></script>
 <script>
 /* ===== NE Stock GitHub app: google.script.run -> NE Stock API (fetch) =====
    Screen e j chhe je Apps Script ma chhe. Fakt server sathe vaat fetch thi thay chhe.
    Server: NE_GhApp.gs (doPost, app:'ne-stock'). PIN e j, niyam server na j. */
 (function(){
   var API=(window.NE_STOCK_CONFIG||{}).API_URL||'';
-  var BUILD='202612291239';
+  var BUILD='202612291247';
   window.NE_GH={ build:BUILD, api:!!API };
   function err_(m){ var e=new Error(m); e.name='ScriptError'; return e; }
   function call(fn,args,ok,fail,uo){
@@ -5764,15 +5764,32 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
   function printQr(list){
     js(QRGEN,function(ok){
       if(!ok || typeof QRCode!=='function'){ T('QR banavvanu saadhan load na thayu - net check karo'); return; }
-      var P=el('n7Print'); if(!P){ P=document.createElement('div'); P.id='n7Print'; document.body.appendChild(P); }
-      P.innerHTML='<div class="g">'+list.map(function(x,i){
-        return '<div class="lab"><div class="q" id="n7q'+i+'"></div><div class="tx"><b>'+E(x.name)+'</b>'+
-          '<div class="k">'+E(x.sku)+'</div><div>'+E(x.unit)+(x.bin?' &middot; Rack '+E(x.bin):'')+'</div></div></div>'; }).join('')+'</div>';
-      list.forEach(function(x,i){ new QRCode(el('n7q'+i),{ text:x.sku, width:110, height:110, correctLevel:QRCode.CorrectLevel.M }); });
-      hideModal(); document.body.classList.add('n7p');
-      var off=function(){ document.body.classList.remove('n7p'); window.removeEventListener('afterprint',off); };
-      window.addEventListener('afterprint',off);
-      setTimeout(function(){ window.print(); setTimeout(off,1500); },400);
+      var skus=list.map(function(x){ return x.sku; }), ph={}, parts=[], done=0;
+      for(var i=0;i<skus.length;i+=60) parts.push(skus.slice(i,i+60));
+      var msg=function(){ showModal('<div style="font-weight:700;font-size:16px">QR sticker print</div><div class="sub2" style="margin:8px 0">Item na photo lavu chhu... '+done+' / '+parts.length+'</div>'); };
+      var go=function(){
+        if(go.did) return; go.did=1;
+        var P=el('n7Print'); if(!P){ P=document.createElement('div'); P.id='n7Print'; document.body.appendChild(P); }
+        P.innerHTML='<div class="g">'+list.map(function(x,i){
+          var src=ph[x.sku]||'';
+          return '<div class="lab nsq"><div class="q" id="n7q'+i+'"></div><div class="tx">'+
+            (src?'<div class="ph"><img src="'+src+'" alt=""></div>':'')+
+            '<b class="nm'+(src?'':' big')+'">'+E(x.name)+'</b>'+
+            '<div class="k">'+E(x.sku)+'</div><div class="u">'+E(x.unit)+(x.bin?' &middot; Rack '+E(x.bin):'')+'</div></div></div>'; }).join('')+'</div>';
+        list.forEach(function(x,i){ new QRCode(el('n7q'+i),{ text:x.sku, width:110, height:110, correctLevel:QRCode.CorrectLevel.M }); });
+        hideModal(); document.body.classList.add('n7p');
+        var off=function(){ document.body.classList.remove('n7p'); window.removeEventListener('afterprint',off); };
+        window.addEventListener('afterprint',off);
+        if(window.__nsQrNoPrint) return;
+        setTimeout(function(){ window.print(); setTimeout(off,1500); },600);
+      };
+      if(!parts.length){ go(); return; }
+      msg();
+      var fin=function(){ done++; if(done>=parts.length) go(); else msg(); };
+      parts.forEach(function(p){
+        srv('ln3Thumbs',[U,p],function(r){ r=r||{}; Object.keys(r).forEach(function(k){ if(r[k]) ph[k]=r[k]; }); fin(); },fin);
+      });
+      setTimeout(go,45000);
     });
   }
 
@@ -6261,9 +6278,9 @@ html.ne-phone #toast{bottom:calc(92px + env(safe-area-inset-bottom)) !important}
 /* ===== NE STOCK PLUS 2 (29 Dec 2026): 12 sudhara - dekhav ane ochha tap ===== */
 /* 1. Maal gayo: vehicle / driver khana ek line ma dabai na jay */
 #entryHead .row.ns-veh{flex-wrap:wrap;gap:8px}
-#entryHead .row.ns-veh > select{flex:1 1 100%}
-#entryHead .row.ns-veh > div{flex:1 1 150px;min-width:0}
-html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100%}
+#entryHead .row.ns-veh > select{flex:1 1 100% !important}
+#entryHead .row.ns-veh > div{flex:1 1 150px !important;min-width:0}
+html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
 #nsVehChips{display:flex;gap:6px;overflow-x:auto;margin:8px 0 2px;scrollbar-width:none}
 #nsVehChips::-webkit-scrollbar{display:none}
 #nsVehChips button{flex:0 0 auto;border:1px solid #b7dcc2;background:#eef8f1;color:#17261d;border-radius:20px;padding:8px 12px;font-size:13px;min-height:38px}
@@ -6456,5 +6473,18 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100%}
   window.addEventListener('load', function(){ setTimeout(function(){ safe(hideDup); },50); });
 })();
 </script>
+<style>
+/* NE STOCK PLUS 2 - QR sticker: QR + photo + naam */
+#n7Print .lab.nsq{gap:2mm;align-items:center}
+#n7Print .lab.nsq .q{width:27mm;height:27mm}
+#n7Print .lab.nsq .q img,#n7Print .lab.nsq .q canvas{width:27mm !important;height:27mm !important}
+#n7Print .lab.nsq .tx{flex:1;min-width:0;height:30mm;display:flex;flex-direction:column;font-size:7.5pt;line-height:1.15}
+#n7Print .lab.nsq .ph{height:12mm;margin-bottom:1mm;display:flex;align-items:center}
+#n7Print .lab.nsq .ph img{max-height:12mm;max-width:26mm;object-fit:contain}
+#n7Print .lab.nsq .nm{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:8.5pt;line-height:1.15}
+#n7Print .lab.nsq .nm.big{-webkit-line-clamp:5;font-size:10pt}
+#n7Print .lab.nsq .k{font-weight:700;font-size:10pt;margin-top:auto}
+#n7Print .lab.nsq .u{font-size:7pt;color:#333}
+</style>
 
 </html>  

@@ -11,14 +11,14 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<script src="config.js?v=202612291459"></script>
+<script src="config.js?v=202612291535"></script>
 <script>
 /* ===== NE Stock GitHub app: google.script.run -> NE Stock API (fetch) =====
    Screen e j chhe je Apps Script ma chhe. Fakt server sathe vaat fetch thi thay chhe.
    Server: NE_GhApp.gs (doPost, app:'ne-stock'). PIN e j, niyam server na j. */
 (function(){
   var API=(window.NE_STOCK_CONFIG||{}).API_URL||'';
-  var BUILD='202612291459';
+  var BUILD='202612291535';
   window.NE_GH={ build:BUILD, api:!!API, hooks:{} };
   function err_(m){ var e=new Error(m); e.name='ScriptError'; return e; }
   function call(fn,args,ok,fail,uo){
@@ -6860,15 +6860,18 @@ html.ne-phone #stkBody th:nth-child(5),html.ne-phone #stkBody td:nth-child(5),ht
   }
 
   // ---------- 2. Dispatch OUT ma confirmed PI ----------
-  var WANT_PI='';
+  var WANT_PI='', PI_SEL='', BILL_LBL='Bill no.';
+  safe(function(){ if(typeof MODES!=='undefined' && MODES.DISPATCH) MODES.DISPATCH.ref=BILL_LBL; });
   function goDispatch(pi){
     WANT_PI=pi||'';
     if(typeof openFlow==='function') openFlow('OUT','CUSTOMER'); else if(typeof openEntry==='function') openEntry('DISPATCH');
   }
   function piBox(){
     if(typeof MODE==='undefined' || MODE!=='DISPATCH' || !el('enRef') || el('nsPiBox')) return;
+    PI_SEL='';
+    var rl=el('enRef').previousElementSibling; if(rl && rl.tagName==='LABEL') rl.textContent=BILL_LBL;
     var box=document.createElement('div'); box.id='nsPiBox';
-    box.innerHTML='<label>Confirmed PI (pasand karo to item aapo-aap aave)</label><select id="nsPiSel"><option value="">Order lavu chhu...</option></select><div id="nsPiMiss"></div>';
+    box.innerHTML='<label>PI no. (confirmed PI pasand karo, item aapo-aap aavse)</label><select id="nsPiSel"><option value="">Order lavu chhu...</option></select><div id="nsPiMiss"></div>';
     var lab=el('enRef').previousElementSibling;
     el('enRef').parentNode.insertBefore(box, lab && lab.tagName==='LABEL'?lab:el('enRef'));
     getOrd(function(r){
@@ -6883,9 +6886,9 @@ html.ne-phone #stkBody th:nth-child(5),html.ne-phone #stkBody td:nth-child(5),ht
   }
   function usePI(no){
     var miss=el('nsPiMiss'); if(miss) miss.innerHTML='';
+    PI_SEL=no||'';
     if(!no) return;
     var p=((ORD.v&&ORD.v.orders)||[]).filter(function(x){ return x.pi===no; })[0]; if(!p) return;
-    el('enRef').value=p.pi;
     var ps=el('enParty');
     if(ps){
       if(p.partyCode && ps.querySelector('option[value="'+p.partyCode+'"]')) ps.value=p.partyCode;
@@ -6911,7 +6914,17 @@ html.ne-phone #stkBody th:nth-child(5),html.ne-phone #stkBody td:nth-child(5),ht
   // dispatch save pachhi order taja
   if(typeof window.submitEntry==='function'){
     var _sub=window.submitEntry;
-    window.submitEntry=function(){ ORD.at=0; BAL.at=0; return _sub.apply(this,arguments); };
+    window.submitEntry=function(done){
+      var isD=(typeof MODE!=='undefined' && MODE==='DISPATCH');
+      if(isD && el('enRef') && !el('enRef').value.trim() && (LINES||[]).some(function(l){ return Number(l.qty)>0; })){
+        T('Bill no. lakho - aa jaruri chhe'); el('enRef').focus(); if(typeof done==='function') done(); return; }
+      safe(function(){
+        var rm=el('enRemarks'); if(!rm || !isD || !PI_SEL || !el('nsPiSel') || el('nsPiSel').value!==PI_SEL) return;
+        var v=rm.value.replace(/\s*\[PI:[^\]]*\]/g,'');
+        rm.value=(v?v+' ':'')+'[PI:'+PI_SEL+']';
+      });
+      ORD.at=0; BAL.at=0; return _sub.apply(this,arguments);
+    };
   }
 
   // ---------- 3. IN/OUT ma scan: line umero, fari scan = +1 ----------

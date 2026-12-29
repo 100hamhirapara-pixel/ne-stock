@@ -11,14 +11,14 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<script src="config.js?v=202612291443"></script>
+<script src="config.js?v=202612291455"></script>
 <script>
 /* ===== NE Stock GitHub app: google.script.run -> NE Stock API (fetch) =====
    Screen e j chhe je Apps Script ma chhe. Fakt server sathe vaat fetch thi thay chhe.
    Server: NE_GhApp.gs (doPost, app:'ne-stock'). PIN e j, niyam server na j. */
 (function(){
   var API=(window.NE_STOCK_CONFIG||{}).API_URL||'';
-  var BUILD='202612291443';
+  var BUILD='202612291455';
   window.NE_GH={ build:BUILD, api:!!API, hooks:{} };
   function err_(m){ var e=new Error(m); e.name='ScriptError'; return e; }
   function call(fn,args,ok,fail,uo){
@@ -6669,6 +6669,19 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
 .nsScanBig{display:flex !important;align-items:center;justify-content:center;gap:8px;background:#1e8e3e !important;color:#fff !important;margin:0 0 10px}
 .nsScanBig svg,.nsCam svg{width:20px;height:20px}
 .nsCam{display:flex !important;align-items:center;justify-content:center;gap:8px;margin-bottom:8px}
+
+/* design glitch sudhar */
+#btnSave,#btnCount,#btnMake,#btnNeg,#btnDmg{box-shadow:0 0 0 10px var(--bg),0 6px 18px rgba(0,0,0,.18) !important}
+#btnSave.ns-empty{opacity:1 !important;background:#a9d4b5 !important;color:#fff !important}
+#nsX{position:sticky;top:8px;z-index:5;height:0;display:flex;justify-content:flex-end;pointer-events:none}
+#nsX button{pointer-events:auto;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card,#fff);
+  color:var(--txt);font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0;margin:8px 8px 0 0;
+  box-shadow:0 2px 8px rgba(0,0,0,.12);cursor:pointer}
+#nsX button:active{transform:scale(.94)}
+#modalBody > :first-child{padding-right:46px}
+.nsHideClose{display:none !important}
+#ver{display:none !important}
+#who{font-size:14px !important;font-weight:600;color:#fff !important;opacity:.95}
 </style>
 <script>
 (function(){
@@ -6757,7 +6770,7 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
   function paintPO(r,b,err){
     var o=(r&&r.orders)||[], need=plan(o,b), c=custs(o);
     var h='<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:700;font-size:16px">&#128230; Pending order</div>'+
-      '<button class="btn2 btn-sm" onclick="closeModal()">Bandh</button></div>'+
+      '</div>'+
       '<div class="sub2" style="margin-top:4px">Confirmed PI ('+E(r&&r.from||'')+' thi). Dispatch ma PI pasand karo etle aapo-aap ochhu thay.</div>';
     if(err) h+='<div class="sub2" style="color:var(--bad);margin-top:6px">'+E(err.message||err)+'</div>';
     if(POV.cust){
@@ -6851,7 +6864,9 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
     getOrd(function(r){
       var s=el('nsPiSel'); if(!s) return;
       var o=(r&&r.orders)||[];
-      s.innerHTML='<option value="">-- PI vagar (juno rasto) --</option>'+o.map(function(p){ return '<option value="'+E(p.pi)+'">'+E(p.pi)+' · '+E(p.party)+' · '+p.bal+' item</option>'; }).join('');
+      if(!o.length){ s.innerHTML='<option value="">Haal koi confirmed PI baki nathi</option>'; s.disabled=true; return; }
+      s.disabled=false;
+      s.innerHTML='<option value="">-- PI pasand karo --</option>'+o.map(function(p){ return '<option value="'+E(p.pi)+'">'+E(p.pi)+' · '+E(p.party)+' · '+p.bal+' item</option>'; }).join('');
       s.onchange=function(){ usePI(s.value); };
       if(WANT_PI){ s.value=WANT_PI; WANT_PI=''; if(s.value) usePI(s.value); }
     }, true);
@@ -7019,7 +7034,6 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
         '<label>Navo rack</label><input id="nsRkIn" value="'+E(it.bin||'')+'" placeholder="B-02-3" style="text-transform:uppercase">'+
         '<button class="btn" id="nsRkSave" style="margin-top:10px">Save - aagal</button></div>';
     }
-    h+='<button class="btn2" style="margin-top:8px" onclick="closeModal()">Bandh</button>';
     modal(h);
     el('nsRkScan').onclick=function(){ window.__n7Scan(function(c){ if(!item(c).name){ T('Aa code nu item nathi: '+c); return; } rackFill(c); }); };
     var s=el('nsRkSave'); if(s){ var inp=el('nsRkIn'); inp.focus(); inp.select();
@@ -7034,13 +7048,14 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
 
   // ---------- 13. Code bhool: code no prakar ane naam judo ----------
   var KW={ FUS:/fuse/i, MCB:/\bmcb\b/i, SPD:/\bspd\b/i, LUG:/\blug\b/i, GLD:/gland/i, TRM:/terminal/i, ROD:/\brod\b/i, PIT:/\bpit\b/i, MC4:/mc4/i, BLT:/bolt/i };
+  var KN={ FUS:'Fuse', MCB:'MCB', SPD:'SPD', LUG:'Lug', GLD:'Gland', TRM:'Terminal', ROD:'Rod', PIT:'Pit', MC4:'MC4', BLT:'Bolt' };
   function codeBugs(){
     var out=[];
     (typeof BOOT!=='undefined' && BOOT.items||[]).forEach(function(i){
       var p=String(i.sc||'').split('-'), sub=p[1]||'', own=KW[sub], nm=String(i.name||'');
       if(!own || own.test(nm)) return;
       var other=Object.keys(KW).filter(function(k){ return k!==sub && KW[k].test(nm); });
-      if(other.length) out.push({ code:i.code, sc:i.sc, name:nm, why:'Code '+sub+' nu chhe, naam ma '+other.join('/') });
+      if(other.length) out.push({ code:i.code, sc:i.sc, name:nm, why:'Code '+(KN[sub]||sub)+' no chhe, naam ma '+other.map(function(k){ return KN[k]||k; }).join('/') });
     });
     return out;
   }
@@ -7048,8 +7063,7 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
   function showBugs(){
     var L=codeBugs();
     modal('<div style="font-weight:700;font-size:16px">Code bhool ('+L.length+')</div><div class="sub2" style="margin:4px 0 8px">Item no code ek prakar no ane naam bija prakar nu. Item par tap karo, category / code sudharo.</div>'+
-      L.map(function(x){ return '<div class="nsRow" data-k="'+E(x.code)+'"><div class="nm"><b>'+E(x.name)+'</b><span>'+E(x.sc)+' · '+E(x.why)+'</span></div></div>'; }).join('')+
-      '<button class="btn2" style="margin-top:8px" onclick="closeModal()">Bandh</button>');
+      L.map(function(x){ return '<div class="nsRow" data-k="'+E(x.code)+'"><div class="nm"><b>'+E(x.name)+'</b><span>'+E(x.sc)+' · '+E(x.why)+'</span></div></div>'; }).join(''));
     el('modalBody').querySelectorAll('[data-k]').forEach(function(d){ d.onclick=function(){ closeModal(); if(typeof openCard==='function') openCard(d.dataset.k); }; });
   }
   if(typeof window.paintLean_==='function'){
@@ -7072,7 +7086,32 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
   }
 
   // ---------- chalavo ----------
-  function tick(){ safe(paintTile); safe(scanBox); safe(piBox); safe(billBtn); }
+  // ---------- ✕ (bandh) ane chalu tab dekhay ----------
+  function xBtn(){
+    var m=el('modal'); if(!m) return;
+    var inner=m.querySelector('.inner'); if(inner && !el('nsX')){
+      var d=document.createElement('div'); d.id='nsX';
+      d.innerHTML='<button type="button" aria-label="Bandh" title="Bandh">&#10005;</button>';
+      d.firstChild.onclick=function(){ if(typeof closeModal==='function') closeModal(); else m.classList.add('hide'); };
+      inner.insertBefore(d, inner.firstChild);
+    }
+    var mb=el('modalBody'); if(!mb) return;
+    mb.querySelectorAll('button').forEach(function(b){
+      var oc=(b.getAttribute('onclick')||'').replace(/\s/g,''), t=b.textContent.trim().toLowerCase();
+      if(oc==='closeModal()' && ['close','done','bandh','ok'].indexOf(t)>-1) b.classList.add('nsHideClose');
+    });
+  }
+  function tabsShow(){
+    document.querySelectorAll('.tabs').forEach(function(bar){
+      var on=bar.querySelector('.tab.on'); if(!on || bar.scrollWidth<=bar.clientWidth+2 || bar.__nsOn===on) return;
+      bar.__nsOn=on; var x=on.offsetLeft-bar.offsetLeft-(bar.clientWidth-on.offsetWidth)/2; bar.scrollLeft=Math.max(0,x);
+    });
+  }
+  function whoName(){
+    var w=el('who'); if(!w || !hasU()) return;
+    var n=String(U.name||'').trim(); if(n && w.textContent!==n) w.textContent=n;
+  }
+  function tick(){ safe(whoName); safe(paintTile); safe(scanBox); safe(piBox); safe(billBtn); safe(xBtn); safe(tabsShow); }
   var mo=new MutationObserver(function(){ clearTimeout(window.__nsP4T); window.__nsP4T=setTimeout(tick,120); });
   function start(){ mo.observe(document.body,{ childList:true, subtree:true, attributes:true, attributeFilter:['class'] }); tick(); }
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);

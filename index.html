@@ -11,14 +11,14 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<script src="config.js?v=202612291219"></script>
+<script src="config.js?v=202612291239"></script>
 <script>
 /* ===== NE Stock GitHub app: google.script.run -> NE Stock API (fetch) =====
    Screen e j chhe je Apps Script ma chhe. Fakt server sathe vaat fetch thi thay chhe.
    Server: NE_GhApp.gs (doPost, app:'ne-stock'). PIN e j, niyam server na j. */
 (function(){
   var API=(window.NE_STOCK_CONFIG||{}).API_URL||'';
-  var BUILD='202612291219';
+  var BUILD='202612291239';
   window.NE_GH={ build:BUILD, api:!!API };
   function err_(m){ var e=new Error(m); e.name='ScriptError'; return e; }
   function call(fn,args,ok,fail,uo){
@@ -6033,8 +6033,8 @@ body[data-sc=scLogin] #n8Nav,body[data-sc=scHome] #n8Nav{display:none}
     {k:'home',t:'Home',go:function(){ goHome(); }, on:function(sc){ return sc==='scHome'; }, show:function(){ return true; }},
     {k:'in',t:'Aavyo',go:function(){ openFlow('IN','SUPPLIER'); }, on:function(sc,j){ return j==='in'; }, show:function(){ return typeof modeOk_!=='function' || ok(function(){ return modeOk_('GRN'); }); }},
     {k:'out',t:'Gayo',go:function(){ openFlow('OUT','CUSTOMER'); }, on:function(sc,j){ return j==='out'; }, show:function(){ return typeof modeOk_!=='function' || ok(function(){ return modeOk_('DISPATCH'); }); }},
-    {k:'make',t:'Banavo',go:function(){ openProd(); }, on:function(sc){ return sc==='scProd'; }, show:function(){ return typeof can_!=='function' || ok(function(){ return can_('PROD_ISSUE')||can_('PROD_IN'); }); }},
-    {k:'cnt',t:'Gano',go:function(){ openCount(); }, on:function(sc){ return sc==='scCount'||sc==='scNeg'; }, show:function(){ return typeof can_!=='function' || ok(function(){ return can_('ADJUST')||can_('OPENING'); }); }},
+    {k:'make',t:'Production',go:function(){ openProd(); }, on:function(sc){ return sc==='scProd'; }, show:function(){ return typeof can_!=='function' || ok(function(){ return can_('PROD_ISSUE')||can_('PROD_IN'); }); }},
+    {k:'cnt',t:'Ganatri',go:function(){ openCount(); }, on:function(sc){ return sc==='scCount'||sc==='scNeg'; }, show:function(){ return typeof can_!=='function' || ok(function(){ return can_('ADJUST')||can_('OPENING'); }); }},
     {k:'see',t:'Stock',go:function(){ openStock(); }, on:function(sc){ return sc==='scStock'||sc==='scCard'; }, show:function(){ return true; }}
   ];
   function paintNav(){
@@ -6254,6 +6254,206 @@ html.ne-phone #toast{bottom:calc(92px + env(safe-area-inset-bottom)) !important}
     mo=new MutationObserver(function(){ clearTimeout(tm); tm=setTimeout(function(){ safe(recount); },250); });
     if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',watch); else watch();
   }
+})();
+</script>
+
+<style>
+/* ===== NE STOCK PLUS 2 (29 Dec 2026): 12 sudhara - dekhav ane ochha tap ===== */
+/* 1. Maal gayo: vehicle / driver khana ek line ma dabai na jay */
+#entryHead .row.ns-veh{flex-wrap:wrap;gap:8px}
+#entryHead .row.ns-veh > select{flex:1 1 100%}
+#entryHead .row.ns-veh > div{flex:1 1 150px;min-width:0}
+html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100%}
+#nsVehChips{display:flex;gap:6px;overflow-x:auto;margin:8px 0 2px;scrollbar-width:none}
+#nsVehChips::-webkit-scrollbar{display:none}
+#nsVehChips button{flex:0 0 auto;border:1px solid #b7dcc2;background:#eef8f1;color:#17261d;border-radius:20px;padding:8px 12px;font-size:13px;min-height:38px}
+/* 5. Ganatri: ek item = ek nani line */
+#cntBody .line{display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:center;padding:10px 12px}
+#cntBody .line .nm{grid-column:1/-1;font-weight:600}
+#cntBody .line .cntq{min-height:46px}
+#cntBody .line .meta{grid-column:1/-1;margin-top:0}
+#cntBody .line.ns-done{background:#eef8f1;border-color:#b7dcc2}
+#nsCntProg{position:sticky;top:56px;z-index:5;background:#fff;border:1px solid #d7e5dc;border-radius:10px;padding:8px 12px;margin:0 0 8px;font-weight:700;font-size:14px}
+/* 6. Where is it: divas */
+.ns-age{display:inline-block;margin-left:6px;font-size:12px;font-weight:700;border-radius:10px;padding:2px 8px;background:#fff3cd;color:#8a5a00}
+.ns-age.old{background:#fde7e7;color:#b3261e}
+/* 7. Board tile: tap thay e dekhay */
+#n6Grid .lc,#n6Grid .stat,#n6Grid .b{position:relative}
+#n6Grid .lc::after,#n6Grid .stat::after,#n6Grid .b::after{content:'\203A';position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:24px;line-height:1;color:rgba(0,0,0,.28)}
+/* 9. bevdu tile ane IN/OUT chip */
+#scHome .tiles .tile.ns-dup{display:none !important}
+#entryHead .tabs.ns-dir{display:none !important}
+/* 10. Scan search box ni andar */
+#n5Box{position:relative}
+#n5Box #n5Q{padding-right:96px}
+#n5Box #n7ScHm{position:absolute;right:46px;top:6px;height:36px;min-height:36px;margin:0;padding:0 10px;font-size:13px;border-radius:10px;z-index:2}
+/* 11. motaa button par vadhara na badge nahi */
+#neBig .n6tag{display:none !important}
+/* 12. item vagar Save dhundhlu */
+#btnSave.ns-empty{opacity:.45}
+/* 2. item card turant */
+.ns-quick .num{font-size:22px;font-weight:800}
+.ns-quick .lbl{font-size:12px;color:var(--dim)}
+</style>
+<script>
+(function(){
+  if(window.__nePlus2) return; window.__nePlus2=true;
+  function el(id){ return document.getElementById(id); }
+  function safe(f){ try{ return f(); }catch(e){ if(window.console) console.log('NE plus2:', e); } }
+  function esc2(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function n(x){ return (typeof fmt==='function')? fmt(x) : String(x); }
+  function hasU(){ return typeof U!=='undefined' && U && U.pin; }
+  function wrap(name, after, before){
+    var f=window[name]; if(typeof f!=='function') return;
+    window[name]=function(){ var a=arguments, self=this;
+      if(before) safe(function(){ before.apply(self,a); });
+      var r=f.apply(this,a);
+      if(after) safe(function(){ after.apply(self,a); });
+      return r; };
+  }
+
+  // ---------- 8. ek vastu, ek naam (title = home nu naam) ----------
+  var WHO={ supplier:'Supplier', customer:'Customer', site:'Site', contractor:'Contractor', service:'Service' };
+  function nice(t){
+    t=String(t||'');
+    var m=t.match(/^Material IN from (\w+)/i); if(m) return 'Maal aavyo \u00b7 '+(WHO[m[1].toLowerCase()]||m[1]);
+    m=t.match(/^Material OUT (?:to|for) (\w+)/i); if(m) return 'Maal gayo \u00b7 '+(WHO[m[1].toLowerCase()]||m[1]);
+    return { 'Physical Count':'Ganatri', 'Where is my material':'Where is it', 'Damage / scrap':'Damage' }[t] || t;
+  }
+  var _ss=window.setScreen;
+  if(typeof _ss==='function') window.setScreen=function(id,title){ return _ss.call(this,id,nice(title)); };
+
+  // ---------- 9. bevdu tile kadho, form upar IN/OUT chip kadho (niche ni patti ane home na button chhe) ----------
+  function hideDup(){
+    document.querySelectorAll('#scHome .tiles .tile').forEach(function(t){
+      if((t.getAttribute('onclick')||'').indexOf("openFlow('IN','SUPPLIER')")>-1) t.classList.add('ns-dup'); });
+  }
+  function hideDir(){
+    var tabs=document.querySelectorAll('#entryHead .tabs');
+    tabs.forEach(function(t){ var s=t.textContent; if(/Material IN/.test(s) && /Material OUT/.test(s) && t.children.length===2) t.classList.add('ns-dir'); });
+  }
+
+  // ---------- 1 + 4. vehicle / driver: khana ane chhella vaparela ----------
+  var VK='ne_veh';      // 'ne_' thi chalu: logout par aapoaap saaf
+  function vehList(){ try{ return JSON.parse(localStorage.getItem(VK)||'[]')||[]; }catch(e){ return []; } }
+  function vehSave(){
+    var v=el('enVeh'), d=el('enDrv'), m=el('enDrvM'); if(!v||!d||!m) return;
+    var x={ v:String(v.value||'').trim().toUpperCase(), d:String(d.value||'').trim(), m:String(m.value||'').replace(/\D/g,'') };
+    if(x.v.length<4 || x.d.length<2 || x.m.length!==10) return;
+    var l=vehList().filter(function(y){ return !(y.v===x.v && y.d===x.d && y.m===x.m); }); l.unshift(x);
+    try{ localStorage.setItem(VK, JSON.stringify(l.slice(0,6))); }catch(e){}
+  }
+  function vehUi(){
+    var v=el('enVeh'); if(!v) return;
+    var row=v.closest('.row'); if(!row) return;
+    row.classList.add('ns-veh');
+    var old=el('nsVehChips'); if(old) old.remove();
+    var l=vehList(); if(!l.length) return;
+    var box=document.createElement('div'); box.id='nsVehChips';
+    box.innerHTML=l.map(function(x,i){ return '<button type="button" data-i="'+i+'">'+esc2(x.v)+' \u00b7 '+esc2(x.d)+'</button>'; }).join('');
+    box.onclick=function(e){
+      var b=e.target.closest('button'); if(!b) return; var x=l[Number(b.dataset.i)]; if(!x) return;
+      var how=el('n7How'); if(how && how.value!=='VEHICLE' && how.querySelector('option[value="VEHICLE"]')){ how.value='VEHICLE'; how.dispatchEvent(new Event('change')); }
+      el('enVeh').value=x.v; el('enDrv').value=x.d; el('enDrvM').value=x.m;
+      ['enVeh','enDrv','enDrvM'].forEach(function(id){ el(id).dispatchEvent(new Event('input')); });
+    };
+    row.parentNode.insertBefore(box,row.nextSibling);
+  }
+  document.addEventListener('click',function(e){ if(e.target && e.target.id==='btnSave') safe(vehSave); },true);
+
+  // ---------- 12. item vagar Save dhundhlu ----------
+  function saveLook(){ var b=el('btnSave'); if(b) b.classList.toggle('ns-empty', !(typeof LINES!=='undefined' && LINES && LINES.length)); }
+
+  wrap('openEntry', function(){ hideDir(); vehUi(); saveLook(); });
+  wrap('renderLines', function(){ saveLook(); });
+
+  // ---------- 3. item picker: haal ma vaprela item upar ----------
+  wrap('renderPicker', function(){
+    if(typeof PICK_FOR==='undefined' || PICK_FOR!=='entry') return;
+    var q=(el('pkSearch')&&el('pkSearch').value||'').trim(), cf=el('pkCat')&&el('pkCat').value;
+    if(q || cf || typeof RECENT==='undefined' || !RECENT.length) return;
+    var party=el('enParty') ? el('enParty').value : '';
+    var items=(typeof BOOT!=='undefined' && BOOT.items)||[], byCode={}; items.forEach(function(i){ byCode[i.code]=i; });
+    var seen={}, mine=[], rest=[];
+    RECENT.forEach(function(r){ if(!r.sku || seen[r.sku] || !byCode[r.sku] || r.isReversal) return; seen[r.sku]=1;
+      if(party && r.party===party) mine.push(r.sku); else rest.push(r.sku); });
+    var top=mine.concat(rest).slice(0,8); if(!top.length) return;
+    var pname=''; if(party && mine.length){ var o=el('enParty').selectedOptions[0]; pname=o? o.textContent.split('\u00b7')[0].trim() : ''; }
+    var h='<div class="pkh" style="padding:10px 4px 4px;font-size:12px;font-weight:700;color:#8a5a00">'+(pname? esc2(pname)+' na chhella item' : 'Haal ma vaprela item')+'</div>'+
+      top.map(function(c){ var i=byCode[c];
+        return '<div class="pick" onclick="pickItem(\''+i.code+'\')"><div class="nm">'+esc2(i.name)+'</div><div class="cd">'+esc2(i.sc||i.code)+' \u00b7 '+esc2(i.unit||'')+'</div></div>'; }).join('')+
+      '<div class="pkh" style="padding:14px 4px 4px;font-size:12px;font-weight:700;color:var(--dim)">Badha item</div>';
+    var b=el('pkBody'); if(b) b.insertAdjacentHTML('afterbegin',h);
+  });
+
+  // ---------- 2. item card turant (stock list na aankda), baki pachhal thi ----------
+  wrap('openCard', function(sku){
+    var rows=(typeof STOCK!=='undefined' && STOCK && STOCK.length)? STOCK : (hasU() && typeof readCache_==='function' ? (readCache_('stock_'+U.pin)||[]) : []);
+    var r=null; for(var i=0;i<rows.length;i++){ if(rows[i].code===sku){ r=rows[i]; break; } }
+    var b=el('cardBody'); if(!r || !b) return;
+    var v=(typeof canSeeValue==='function') && canSeeValue();
+    var cell=function(x,l){ return '<div style="flex:1;text-align:center"><div class="num">'+x+'</div><div class="lbl">'+l+'</div></div>'; };
+    var out=(r.vendor||0)+(r.site||0)+(r.team||0);
+    b.innerHTML='<div class="card ns-quick"><div style="font-weight:700;font-size:16px">'+esc2(r.name)+'</div>'+
+      '<div class="sub2">'+esc2(r.sc||r.code)+' \u00b7 '+esc2(r.unit||'')+(r.bin?' \u00b7 Rack '+esc2(r.bin):'')+'</div>'+
+      '<div style="display:flex;gap:6px;margin-top:12px">'+cell(n(r.main),'Godown')+cell(n(r.free),'Free')+cell(n(out),'Bahar')+(v?cell('&#8377;'+n(Math.round(r.value||0)),'Value'):'')+'</div></div>'+
+      '<div class="spin">Item ni puri mahiti ane history aave chhe...</div>';
+  });
+
+  // ---------- 5. ganatri: kram rack mujab j (godown ma chalta ganay), ketla ganaya e dekhay ----------
+  function cntProg(){
+    var all=document.querySelectorAll('#cntBody .cntq'); if(!all.length){ var p0=el('nsCntProg'); if(p0) p0.remove(); return; }
+    var done=0; all.forEach(function(i){ var ln=i.closest('.line'); var ok=i.value!==''; if(ok) done++; if(ln) ln.classList.toggle('ns-done',ok); });
+    var p=el('nsCntProg'), body=el('cntBody');
+    if(!p){ p=document.createElement('div'); p.id='nsCntProg'; body.parentNode.insertBefore(p,body); }
+    p.textContent=done+' / '+all.length+' ganaya'+(done===all.length?' \u2713 badha thai gaya':'');
+  }
+  wrap('loadCountItems', function(){ cntProg(); });
+  document.addEventListener('input',function(e){ if(e.target && e.target.classList && e.target.classList.contains('cntq')) safe(cntProg); },true);
+
+  // ---------- 6. where is it: maal ketla divas thi bahar chhe ----------
+  var AGE=null, AGE_AT=0, AGE_BUSY=false;
+  function dayDiff(d){ var t=new Date(d+'T00:00:00'), now=new Date(); now.setHours(0,0,0,0); return Math.round((now-t)/86400000); }
+  function buildAge(rows){
+    rows=(rows||[]).filter(function(r){ return r.day && (r.to||r.from); }).sort(function(a,b){ return (a.day+(a.ts||''))>(b.day+(b.ts||''))?1:-1; });
+    var bal={}, start={};
+    rows.forEach(function(r){
+      var q=Number(r.qty)||0;
+      [[r.to,1],[r.from,-1]].forEach(function(p){
+        var l=p[0]; if(!l || !/^(SITE_|CONT_|SERV_)/.test(l)) return;
+        var before=bal[l]||0, after=before+p[1]*q; bal[l]=after;
+        if(Math.abs(before)<1e-6 && after>1e-6) start[l]=r.day;
+        if(after<=1e-6) delete start[l];
+      });
+    });
+    return start;
+  }
+  function paintAge(){
+    if(!AGE || typeof WHERE==='undefined') return;
+    var heads=document.querySelectorAll('#whereBody .card, #whereBody > div');
+    WHERE.forEach(function(g,i){
+      var d=AGE[g.loc]; if(!d) return;
+      var days=dayDiff(d); if(!(days>=0)) return;
+      var card=null;
+      document.querySelectorAll('#whereBody [onclick]').forEach(function(c){ if(!card && (c.getAttribute('onclick')||'').indexOf("'"+g.loc+"'")>-1) card=c; });
+      if(!card || card.querySelector('.ns-age')) return;
+      var tag=document.createElement('span'); tag.className='ns-age'+(days>=7?' old':'');
+      tag.textContent=days===0?'aaje gayu':days+' divas thi';
+      var t=card.querySelector('b,strong,.pill,span'); (t&&t.parentNode?t.parentNode:card).appendChild(tag);
+    });
+  }
+  function loadAge(){
+    if(AGE && Date.now()-AGE_AT<300000){ paintAge(); return; }
+    if(AGE_BUSY || !hasU()) return; AGE_BUSY=true;
+    google.script.run.withSuccessHandler(function(rows){ AGE_BUSY=false; AGE=buildAge(rows); AGE_AT=Date.now(); paintAge(); })
+      .withFailureHandler(function(){ AGE_BUSY=false; }).recentActivity(U,5000);
+  }
+  wrap('renderWhere', function(){ paintAge(); loadAge(); });
+  window.__nsBuildAge=buildAge;
+
+  // ---------- home: tile, badge ----------
+  wrap('goHome', function(){ hideDup(); });
+  window.addEventListener('load', function(){ setTimeout(function(){ safe(hideDup); },50); });
 })();
 </script>
 

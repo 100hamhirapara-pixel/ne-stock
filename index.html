@@ -11,14 +11,14 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<script src="config.js?v=202612291322"></script>
+<script src="config.js?v=202612291340"></script>
 <script>
 /* ===== NE Stock GitHub app: google.script.run -> NE Stock API (fetch) =====
    Screen e j chhe je Apps Script ma chhe. Fakt server sathe vaat fetch thi thay chhe.
    Server: NE_GhApp.gs (doPost, app:'ne-stock'). PIN e j, niyam server na j. */
 (function(){
   var API=(window.NE_STOCK_CONFIG||{}).API_URL||'';
-  var BUILD='202612291322';
+  var BUILD='202612291340';
   window.NE_GH={ build:BUILD, api:!!API, hooks:{} };
   function err_(m){ var e=new Error(m); e.name='ScriptError'; return e; }
   function call(fn,args,ok,fail,uo){
@@ -6555,6 +6555,12 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
   G.hooks.ln3Thumbs=function(a,ok,fail,uo){
     getThumbs(a[0],(a[1]||[]).slice()).then(function(o){ if(ok) ok(o,uo); },function(e){ if(fail) fail(e,uo); });
   };
+  // navo photo save thay tyare juno sachvelo photo kadhi nakho
+  function drop(sku){ delete TH[sku]; delete PH[sku];
+    dbP.then(function(db){ if(!db) return; try{ db.transaction('th','readwrite').objectStore('th').delete(sku); }catch(e){} }); }
+  G.hooks.ln2SavePhoto=function(a,ok,fail,uo,real){
+    real(a,function(r){ try{ drop(a[1]); }catch(e){} if(ok) ok(r,uo); },fail);
+  };
   // moto photo (item card): aa session ma ek j var lavo
   var PH={};
   G.hooks.ln2Photo=function(a,ok,fail,uo,real){
@@ -6566,9 +6572,9 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
   function prefetch(){
     if(!hasU() || typeof readCache_!=='function') return;
     var rows=readCache_('stock_'+U.pin)||[]; if(!rows.length) return;
-    var at=+localStorage.getItem('nsThAt')||0, old=Date.now()-at>86400000;
+    var at=+localStorage.getItem('nsThAt')||0, old=Date.now()-at>21600000;
     ready.then(function(){
-      if(old){ var m={}; Object.keys(TH).forEach(function(k){ if(!TH[k]) delete TH[k]; }); }
+      if(old){ Object.keys(TH).forEach(function(k){ if(!TH[k]) delete TH[k]; }); }
       var codes=rows.map(function(r){ return r.code; }).filter(function(c){ return c && !(c in TH); });
       if(!codes.length) return;
       getThumbs(U,codes).then(function(){ try{ localStorage.setItem('nsThAt',String(Date.now())); }catch(e){} });

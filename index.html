@@ -11,14 +11,14 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<script src="config.js?v=202612291358"></script>
+<script src="config.js?v=202612291448"></script>
 <script>
 /* ===== NE Stock GitHub app: google.script.run -> NE Stock API (fetch) =====
    Screen e j chhe je Apps Script ma chhe. Fakt server sathe vaat fetch thi thay chhe.
    Server: NE_GhApp.gs (doPost, app:'ne-stock'). PIN e j, niyam server na j. */
 (function(){
   var API=(window.NE_STOCK_CONFIG||{}).API_URL||'';
-  var BUILD='202612291358';
+  var BUILD='202612291448';
   window.NE_GH={ build:BUILD, api:!!API, hooks:{} };
   function err_(m){ var e=new Error(m); e.name='ScriptError'; return e; }
   function call(fn,args,ok,fail,uo){
@@ -6636,6 +6636,447 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
       .observe(document.body,{childList:true,subtree:true});
   }
   fixScan();
+})();
+</script>
+
+<!-- NE STOCK PLUS 4: pending order (confirmed PI), dispatch ma PI, scan +1, production ghat, rack bharo, code bhool, loading/bill photo -->
+<style>
+#nsPO{display:flex;align-items:center;gap:10px;cursor:pointer;border-left:4px solid #1e8e3e}
+#nsPO .t{font-weight:700;font-size:15px}
+#nsPO .s{font-size:12px;color:var(--dim)}
+#nsPO .n{margin-left:auto;font-size:22px;font-weight:800;color:#1e8e3e}
+.nsRow{display:flex;align-items:center;gap:8px;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.nsRow .nm{flex:1;min-width:0}
+.nsRow .nm b{display:block;font-size:14px}
+.nsRow .nm span{font-size:12px;color:var(--dim)}
+.nsChip{font-size:11px;font-weight:700;padding:3px 8px;border-radius:10px;white-space:nowrap}
+.nsOk{background:rgba(34,197,94,.15);color:#16a34a}
+.nsBad{background:rgba(239,68,68,.15);color:#dc2626}
+.nsWarn{background:rgba(245,158,11,.18);color:#b45309}
+.nsPI{border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0}
+.nsPI .hd{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}
+.nsLn{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px dashed var(--line);font-size:13px}
+.nsLn .d{flex:1;min-width:0}
+.nsLn .d small{display:block;color:var(--dim)}
+.nsLn .q{text-align:right;white-space:nowrap}
+.nsTabs{display:flex;gap:6px;margin:8px 0}
+.nsTabs div{flex:1;text-align:center;padding:8px;border:1px solid var(--line);border-radius:9px;font-size:13px;cursor:pointer}
+.nsTabs div.on{background:#1e8e3e;color:#fff;border-color:#1e8e3e}
+.nsStk{font-size:12px;margin-top:4px}
+#nsCan{margin-bottom:10px}
+#nsPiBox{margin:10px 0 4px}
+#nsPiMiss .nsLn{border-top:none}
+.nsScanBig{display:flex !important;align-items:center;justify-content:center;gap:8px;background:#1e8e3e !important;color:#fff !important;margin:0 0 10px}
+.nsScanBig svg,.nsCam svg{width:20px;height:20px}
+.nsCam{display:flex !important;align-items:center;justify-content:center;gap:8px;margin-bottom:8px}
+</style>
+<script>
+(function(){
+  if(window.__nePlus4) return; window.__nePlus4=1;
+  var G=window.NE_GH||{}; if(!G.raw) return;
+  var el=function(i){ return document.getElementById(i); };
+  var hasU=function(){ return typeof U!=='undefined' && U && U.pin; };
+  var T=function(m,ok){ if(typeof toast==='function') toast(m,ok); };
+  var E=function(s){ return typeof esc==='function'?esc(s):String(s==null?'':s); };
+  var F=function(x){ return typeof fmt==='function'?fmt(x):String(x); };
+  var R=function(x){ return Math.round((Number(x)||0)*1000)/1000; };
+  var safe=function(f){ try{ return f(); }catch(e){ if(window.console) console.log('NE plus4:',e); } };
+  var CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+  var QR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/><path d="M8 8h3v3H8zM13 13h3v3h-3z"/></svg>';
+  function item(c){ return typeof itemBy_==='function'? itemBy_(c) : {}; }
+  function modal(h){ el('modalBody').innerHTML=h; el('modal').classList.remove('hide'); }
+
+  // ---------- data: godown stock, pending order ----------
+  var BAL={ at:0, v:{}, wait:[] }, ORD={ at:0, v:null, wait:[] };
+  function getBal(cb,force){
+    if(!force && BAL.at && Date.now()-BAL.at<60000) return cb(BAL.v);
+    BAL.wait.push(cb); if(BAL.wait.length>1) return;
+    G.raw('ln2Bal',[U],function(r){ BAL.v=(r&&r.bal)||{}; BAL.at=Date.now(); var w=BAL.wait; BAL.wait=[]; w.forEach(function(f){ f(BAL.v); }); },
+      function(){ var w=BAL.wait; BAL.wait=[]; w.forEach(function(f){ f(BAL.v); }); });
+  }
+  function getOrd(cb,force){
+    if(!force && ORD.v && Date.now()-ORD.at<60000) return cb(ORD.v);
+    ORD.wait.push(cb); if(ORD.wait.length>1) return;
+    G.raw('ln8Orders',[U],function(r){ ORD.v=r||{orders:[]}; ORD.at=Date.now(); var w=ORD.wait; ORD.wait=[]; w.forEach(function(f){ f(ORD.v,null); }); },
+      function(e){ var w=ORD.wait; ORD.wait=[]; w.forEach(function(f){ f(ORD.v||{orders:[]}, e); }); });
+  }
+  window.__nsOrders=function(){ return ORD.v; };
+  window.__nsDrop=function(){ ORD.at=0; BAL.at=0; };
+
+  // juna order pehla: godown nu maal kram thi faalvo -> dar line ma taiyar / banavvu
+  function plan(orders,bal){
+    var left={}, need={};
+    (orders||[]).forEach(function(o){
+      o.lines.forEach(function(l){
+        l.ready=0; l.make=0;
+        if(!l.sku || !(l.bal>0)) return;
+        if(!(l.sku in left)) left[l.sku]=Number(bal[l.sku])||0;
+        l.ready=R(Math.min(Math.max(left[l.sku],0),l.bal)); left[l.sku]=R(left[l.sku]-l.ready);
+        l.make=R(l.bal-l.ready);
+        if(l.make>0){ var n=need[l.sku]||(need[l.sku]={ sku:l.sku, qty:0, unit:l.unit, by:[] }); n.qty=R(n.qty+l.make); n.by.push(o.party); }
+      });
+    });
+    return need;
+  }
+  function custs(orders){
+    var g={}, list=[];
+    (orders||[]).forEach(function(o){
+      var k=o.party||'-'; if(!g[k]){ g[k]={ name:k, pis:[], items:0, make:0, miss:0 }; list.push(g[k]); }
+      g[k].pis.push(o);
+      o.lines.forEach(function(l){ if(l.bal>0){ g[k].items++; if(l.make>0) g[k].make++; if(!l.sku) g[k].miss++; } });
+    });
+    return list;
+  }
+
+  // ---------- 1. Home par "Pending order" ----------
+  function paintTile(){
+    var home=el('scHome'); if(!home || home.classList.contains('hide') || !hasU()) return;
+    var t=el('nsPO');
+    if(!t){
+      t=document.createElement('div'); t.id='nsPO'; t.className='card';
+      t.innerHTML='<div><div class="t">&#128230; Pending order</div><div class="s">Confirmed PI - haju dispatch baki</div></div><div class="n">...</div>';
+      t.onclick=function(){ openPO(); };
+      var wrap=home.querySelector('.wrap')||home; var first=wrap.querySelector('.card,#homeBanner');
+      if(el('homeBanner') && el('homeBanner').parentNode===wrap) wrap.insertBefore(t, el('homeBanner').nextSibling);
+      else wrap.insertBefore(t, wrap.firstChild);
+    }
+    getOrd(function(r){
+      var o=(r&&r.orders)||[], c=custs(o), n=t.querySelector('.n'), s=t.querySelector('.s');
+      n.textContent=String(c.length);
+      s.textContent=o.length? (c.length+' customer · '+o.length+' PI · '+c.reduce(function(a,x){ return a+x.items; },0)+' item baki') : 'Koi confirmed PI baki nathi';
+    });
+  }
+
+  var POV={ tab:'c', cust:null };
+  function openPO(cust){
+    POV.cust=cust||null;
+    modal('<div class="spin">Order lavu chhu...</div>');
+    getOrd(function(r,err){ getBal(function(b){ paintPO(r,b,err); }); }, true);
+  }
+  window.__nsOpenPO=openPO;
+  function paintPO(r,b,err){
+    var o=(r&&r.orders)||[], need=plan(o,b), c=custs(o);
+    var h='<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:700;font-size:16px">&#128230; Pending order</div>'+
+      '<button class="btn2 btn-sm" onclick="closeModal()">Bandh</button></div>'+
+      '<div class="sub2" style="margin-top:4px">Confirmed PI ('+E(r&&r.from||'')+' thi). Dispatch ma PI pasand karo etle aapo-aap ochhu thay.</div>';
+    if(err) h+='<div class="sub2" style="color:var(--bad);margin-top:6px">'+E(err.message||err)+'</div>';
+    if(POV.cust){
+      var g=c.filter(function(x){ return x.name===POV.cust; })[0];
+      h+='<div style="margin-top:8px"><button class="btn2 btn-sm" id="nsPoBack">&larr; Badha customer</button></div>';
+      if(!g) h+='<div class="card" style="text-align:center;margin-top:10px">Aa customer nu kai baki nathi</div>';
+      else g.pis.forEach(function(p){ h+=piCard(p,b); });
+    } else {
+      h+='<div class="nsTabs"><div data-t="c" class="'+(POV.tab==='c'?'on':'')+'">Customer mujab ('+c.length+')</div>'+
+         '<div data-t="i" class="'+(POV.tab==='i'?'on':'')+'">Banavvanu ('+Object.keys(need).length+')</div></div>';
+      if(POV.tab==='c'){
+        if(!c.length) h+='<div class="card" style="text-align:center">Koi confirmed PI baki nathi</div>';
+        c.forEach(function(x,i){
+          h+='<div class="nsRow" data-c="'+i+'"><div class="nm"><b>'+E(x.name)+'</b><span>'+x.pis.length+' PI · '+x.items+' item baki</span></div>'+
+            (x.miss?'<span class="nsChip nsWarn">'+x.miss+' jodvu</span>':'')+
+            (x.make?'<span class="nsChip nsBad">'+x.make+' banavvu</span>':'<span class="nsChip nsOk">Taiyar</span>')+'</div>';
+        });
+      } else {
+        var L=Object.keys(need).map(function(k){ return need[k]; });
+        if(!L.length) h+='<div class="card" style="text-align:center">Godown ma badhu chhe - kai banavvanu nathi</div>';
+        L.forEach(function(n){
+          var it=item(n.sku);
+          h+='<div class="nsRow" data-k="'+E(n.sku)+'"><div class="nm"><b>'+E(it.name||n.sku)+'</b><span>Godown '+F(b[n.sku]||0)+' · '+
+            E(n.by.filter(function(v,i,a){ return a.indexOf(v)===i; }).join(', '))+'</span></div><span class="nsChip nsBad">'+F(n.qty)+' '+E(it.unit||n.unit||'')+'</span></div>';
+        });
+        if(L.length) h+='<button class="btn2" id="nsNeedWa" style="margin-top:10px">WhatsApp par yadi mokalo</button>';
+      }
+    }
+    el('modalBody').innerHTML=h;
+    safe(function(){
+      var bk=el('nsPoBack'); if(bk) bk.onclick=function(){ POV.cust=null; paintPO(r,b,err); };
+      el('modalBody').querySelectorAll('.nsTabs div').forEach(function(d){ d.onclick=function(){ POV.tab=d.dataset.t; paintPO(r,b,err); }; });
+      el('modalBody').querySelectorAll('.nsRow[data-c]').forEach(function(d){ d.onclick=function(){ POV.cust=c[Number(d.dataset.c)].name; paintPO(r,b,err); }; });
+      el('modalBody').querySelectorAll('.nsRow[data-k]').forEach(function(d){ d.onclick=function(){ if(typeof openCard==='function'){ closeModal(); openCard(d.dataset.k); } }; });
+      var wa=el('nsNeedWa'); if(wa) wa.onclick=function(){
+        var t='*Banavvanu - pending order*\n'+Object.keys(need).map(function(k,i){ var n=need[k], it=item(k); return (i+1)+'. '+(it.name||k)+' - '+F(n.qty)+' '+(it.unit||n.unit||''); }).join('\n');
+        window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');
+      };
+      el('modalBody').querySelectorAll('[data-map]').forEach(function(btn){ btn.onclick=function(){ mapLine(btn.dataset.map, function(){ openPO(POV.cust); }); }; });
+      el('modalBody').querySelectorAll('[data-go]').forEach(function(btn){ btn.onclick=function(){ closeModal(); goDispatch(btn.dataset.go); }; });
+    });
+  }
+  function piCard(p,b){
+    var h='<div class="nsPI"><div class="hd"><span>'+E(p.pi)+'</span><span class="sub2" style="font-weight:400">'+E(p.date)+(p.sales?' · '+E(p.sales):'')+'</span></div>';
+    p.lines.forEach(function(l){
+      if(!(l.bal>0)) return;
+      var it=l.sku?item(l.sku):null;
+      h+='<div class="nsLn"><div class="d">'+E(it&&it.name||l.desc)+'<small>'+(it?E(l.sku)+' · godown '+F(b[l.sku]||0):'PI ma: '+E(l.desc))+(l.sent?' · gayu '+F(l.sent):'')+'</small></div>'+
+        '<div class="q"><b>'+F(l.bal)+'</b> '+E(l.unit)+'<br>'+
+        (!l.sku?'<button class="btn2 btn-sm" data-map="'+E(l.desc)+'">Item jodo</button>':
+          (l.make>0?'<span class="nsChip nsBad">'+F(l.make)+' banavvu</span>':'<span class="nsChip nsOk">Taiyar</span>'))+'</div></div>';
+    });
+    h+='<button class="btn btn-sm" style="margin-top:8px" data-go="'+E(p.pi)+'">Aa PI dispatch karo</button></div>';
+    return h;
+  }
+
+  // ---------- PI naam -> item (ek var) ----------
+  var MAPCB=null, MAPDESC='';
+  function mapLine(desc,cb){
+    MAPDESC=desc; MAPCB=cb;
+    T('PI ma "'+desc+'" - stock nu item pasand karo',true);
+    if(typeof pickFor==='function'){ pickFor('nsMap'); safe(function(){ el('pkSearch').value=String(desc).split(/[(\-]/)[0].trim().toLowerCase().slice(0,24); renderPicker(); }); }
+  }
+  if(typeof window.pickItem==='function'){
+    var _pick=window.pickItem;
+    window.pickItem=function(code){
+      if(typeof PICK_FOR!=='undefined' && PICK_FOR==='nsMap'){
+        var it=item(code); if(typeof closePicker==='function') closePicker();
+        if(!it.name) return;
+        if(!confirm('PI nu "'+MAPDESC+'"\n= stock nu "'+it.name+'" ('+code+')?\n\nAa jodan yaad rahese.')) return;
+        G.raw('ln8MapSave',[U,MAPDESC,code],function(){ T('Jodayu: '+it.name,true); ORD.at=0; var f=MAPCB; MAPCB=null; if(f) f(code); },
+          function(e){ T(e&&e.message||'Save na thayu'); });
+        return;
+      }
+      return _pick.apply(this,arguments);
+    };
+  }
+
+  // ---------- 2. Dispatch OUT ma confirmed PI ----------
+  var WANT_PI='';
+  function goDispatch(pi){
+    WANT_PI=pi||'';
+    if(typeof openFlow==='function') openFlow('OUT','CUSTOMER'); else if(typeof openEntry==='function') openEntry('DISPATCH');
+  }
+  function piBox(){
+    if(typeof MODE==='undefined' || MODE!=='DISPATCH' || !el('enRef') || el('nsPiBox')) return;
+    var box=document.createElement('div'); box.id='nsPiBox';
+    box.innerHTML='<label>Confirmed PI (pasand karo to item aapo-aap aave)</label><select id="nsPiSel"><option value="">Order lavu chhu...</option></select><div id="nsPiMiss"></div>';
+    var lab=el('enRef').previousElementSibling;
+    el('enRef').parentNode.insertBefore(box, lab && lab.tagName==='LABEL'?lab:el('enRef'));
+    getOrd(function(r){
+      var s=el('nsPiSel'); if(!s) return;
+      var o=(r&&r.orders)||[];
+      s.innerHTML='<option value="">-- PI vagar (juno rasto) --</option>'+o.map(function(p){ return '<option value="'+E(p.pi)+'">'+E(p.pi)+' · '+E(p.party)+' · '+p.bal+' item</option>'; }).join('');
+      s.onchange=function(){ usePI(s.value); };
+      if(WANT_PI){ s.value=WANT_PI; WANT_PI=''; if(s.value) usePI(s.value); }
+    }, true);
+  }
+  function usePI(no){
+    var miss=el('nsPiMiss'); if(miss) miss.innerHTML='';
+    if(!no) return;
+    var p=((ORD.v&&ORD.v.orders)||[]).filter(function(x){ return x.pi===no; })[0]; if(!p) return;
+    el('enRef').value=p.pi;
+    var ps=el('enParty');
+    if(ps){
+      if(p.partyCode && ps.querySelector('option[value="'+p.partyCode+'"]')) ps.value=p.partyCode;
+      else T('Customer "'+p.party+'" party list ma nathi - upar thi pasand karo athva + New');
+    }
+    LINES.length=0;
+    var un=[];
+    p.lines.forEach(function(l){
+      if(!(l.bal>0)) return;
+      if(!l.sku){ un.push(l); return; }
+      var it=item(l.sku), ex=LINES.filter(function(x){ return x.code===l.sku; })[0];
+      if(ex) ex.qty=R(Number(ex.qty||0)+l.bal);
+      else LINES.push({ code:l.sku, name:it.name||l.desc, unit:it.unit||l.unit, qty:l.bal, rate:'' });
+    });
+    if(typeof renderLines==='function') renderLines();
+    if(miss && un.length){
+      miss.innerHTML='<div class="sub2" style="color:var(--warn);margin-top:6px">Aa PI line stock item sathe jodayeli nathi:</div>'+
+        un.map(function(l){ return '<div class="nsLn"><div class="d">'+E(l.desc)+'<small>'+F(l.bal)+' '+E(l.unit)+'</small></div><div class="q"><button class="btn2 btn-sm" data-m="'+E(l.desc)+'">Item jodo</button></div></div>'; }).join('');
+      miss.querySelectorAll('[data-m]').forEach(function(b){ b.onclick=function(){ mapLine(b.dataset.m, function(){ getOrd(function(){ usePI(no); }, true); }); }; });
+    }
+    T(p.pi+': '+LINES.length+' item umerya'+(un.length?', '+un.length+' jodva baki':''),true);
+  }
+  // dispatch save pachhi order taja
+  if(typeof window.submitEntry==='function'){
+    var _sub=window.submitEntry;
+    window.submitEntry=function(){ ORD.at=0; BAL.at=0; return _sub.apply(this,arguments); };
+  }
+
+  // ---------- 3. IN/OUT ma scan: line umero, fari scan = +1 ----------
+  function scanBox(){
+    var sc=el('scEntry'), lines=el('entryLines');
+    if(!sc || sc.classList.contains('hide') || !lines || el('nsEnScan') || typeof window.__n7Scan!=='function') return;
+    var b=document.createElement('button'); b.type='button'; b.id='nsEnScan'; b.className='btn2 nsScanBig';
+    b.innerHTML=QR+' Scan karo - item umero (fari scan = +1)';
+    b.onclick=function(ev){ ev.preventDefault(); window.__n7Scan(function(c){
+      var it=item(c); if(!it.name){ T('Aa code nu item nathi: '+c); return; }
+      var ex=LINES.filter(function(l){ return l.code===c; })[0];
+      if(ex) ex.qty=R(Number(ex.qty||0)+1); else { ex={ code:c, name:it.name, unit:it.unit, qty:1, rate:'' }; LINES.push(ex); }
+      if(typeof renderLines==='function') renderLines();
+      T(it.name+' = '+ex.qty+' '+(it.unit||''),true);
+    }); };
+    lines.parentNode.insertBefore(b, lines);
+  }
+
+  // ---------- 4. GRN ma bill photo, challan pachhi loading photo ----------
+  var camIn=null, camCb=null;
+  function shrink(f,cb){
+    var u=URL.createObjectURL(f), im=new Image();
+    im.onload=function(){ var s=Math.min(1,1400/Math.max(im.width,im.height)), c=document.createElement('canvas');
+      c.width=Math.round(im.width*s); c.height=Math.round(im.height*s); c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+      URL.revokeObjectURL(u); cb(c.toDataURL('image/jpeg',0.72)); };
+    im.onerror=function(){ URL.revokeObjectURL(u); cb(''); };
+    im.src=u;
+  }
+  function takePhoto(cb){
+    if(!camIn){ camIn=document.createElement('input'); camIn.type='file'; camIn.accept='image/*'; camIn.setAttribute('capture','environment');
+      camIn.style.display='none'; document.body.appendChild(camIn);
+      camIn.onchange=function(){ var f=camIn.files&&camIn.files[0], k=camCb; camIn.value=''; if(f&&k) shrink(f,k); }; }
+    camCb=cb; camIn.click();
+  }
+  function sendDoc(kind,ref,btn){
+    takePhoto(function(d){
+      if(!d){ T('Photo vanchayo nahi - fari lo'); return; }
+      var old=btn.innerHTML; btn.disabled=true; btn.textContent='Photo mokalu chhu...';
+      G.raw('ln8DocPhoto',[U,kind,ref,d,''],function(){ btn.disabled=false; btn.innerHTML=CAM+(kind==='BILL'?' Bill photo mukayo - biju?':' Loading photo mukayo - biju?'); T('Photo save thayo',true); },
+        function(e){ btn.disabled=false; btn.innerHTML=old; T(e&&e.message||'Photo save na thayo'); });
+    });
+  }
+  function billBtn(){
+    if(typeof MODE==='undefined' || MODE!=='GRN' || !el('enInv') || el('nsBill')) return;
+    var b=document.createElement('button'); b.type='button'; b.id='nsBill'; b.className='btn2 nsCam'; b.innerHTML=CAM+' Bill no photo lo';
+    b.style.marginTop='8px';
+    b.onclick=function(ev){ ev.preventDefault(); var inv=el('enInv').value.trim(), ps=el('enParty');
+      if(!inv){ T('Pehla Invoice No lakho'); el('enInv').focus(); return; }
+      var pn=ps&&ps.value?(ps.options[ps.selectedIndex].text||ps.value):''; sendDoc('BILL',(pn?pn.slice(0,25)+' ':'')+inv,b); };
+    el('enInv').parentNode.insertBefore(b, el('enInv').nextSibling);
+  }
+  if(typeof window.showChallan_==='function'){
+    var _sc=window.showChallan_;
+    window.showChallan_=function(c,fromSave){
+      var r=_sc.apply(this,arguments);
+      safe(function(){
+        if(!c || !c.no || el('nsLoad')) return;
+        var b=document.createElement('button'); b.type='button'; b.id='nsLoad'; b.className='btn2 nsCam'; b.innerHTML=CAM+' Loading photo lo (gadi ma maal)';
+        b.onclick=function(ev){ ev.preventDefault(); sendDoc('LOADING', String(c.no), b); };
+        var mb=el('modalBody'), last=mb.querySelector('button:last-of-type'); mb.insertBefore(b,last);
+      });
+      return r;
+    };
+  }
+
+  // ---------- 5. Production: item pasand ma Recipe / Navi DB pehla ----------
+  if(typeof window.renderPicker==='function'){
+    var _rp=window.renderPicker;
+    window.renderPicker=function(){
+      var prod=typeof PICK_FOR!=='undefined' && PICK_FOR==='prodOut';
+      if(!prod || typeof window.tax_!=='function') return _rp.apply(this,arguments);
+      var _tx=window.tax_;
+      window.tax_=function(){ var a=_tx.apply(this,arguments)||[]; return a.filter(function(c){ return c.name==='Navi DB'; }).concat(a.filter(function(c){ return c.name!=='Navi DB'; })); };
+      try{ _rp.apply(this,arguments); } finally { window.tax_=_tx; }
+      safe(function(){
+        var q=el('pkSearch').value.toLowerCase().trim(), cf=el('pkCat')?el('pkCat').value:'';
+        if(cf || typeof RECIPES==='undefined') return;
+        var L=Object.keys(RECIPES).map(item).filter(function(i){ return i && i.name && (!q || (i.name+' '+i.code+' '+(i.sc||'')).toLowerCase().indexOf(q)>-1); });
+        if(!L.length) return;
+        var h='<div class="pkh" style="padding:10px 4px 4px;font-size:12px;font-weight:700;color:#1e8e3e">&#129513; Recipe set chhe ('+L.length+')</div>'+
+          L.map(function(i){ return '<div class="pick" onclick="pickItem(\''+i.code+'\')"><div class="nm">'+E(i.name)+'</div><div class="cd">'+E(i.sc||i.code)+' · '+E(i.unit||'')+'</div></div>'; }).join('');
+        el('pkBody').insertAdjacentHTML('afterbegin',h);
+      });
+    };
+  }
+
+  // ---------- 6 + 9. Production: godown, ghat, aatla bani shake, WhatsApp ----------
+  function prodInfo(){
+    var box=el('pdLines'); if(!box || !el('pdCombo') || !el('pdCombo').value) { if(el('nsCan')) el('nsCan').remove(); return; }
+    getBal(function(b){
+      var n=Number(el('pdQty').value)||0, short=[], can=Infinity, any=false;
+      box.querySelectorAll('.line').forEach(function(ln){
+        var inp=ln.querySelector('.pdq'); if(!inp) return;
+        var sku=inp.dataset.sku, need=Number(inp.value)||0, have=Number(b[sku])||0;
+        var bm=(typeof BOM!=='undefined'?BOM:[]).filter(function(x){ return x.sku===sku; })[0];
+        if(bm && bm.per>0){ any=true; can=Math.min(can, Math.floor(have/bm.per+1e-9)); }
+        var s=ln.querySelector('.nsStk'); if(!s){ s=document.createElement('div'); s.className='nsStk'; ln.appendChild(s); }
+        var gh=R(need-have);
+        s.innerHTML='Godown <b>'+F(have)+'</b>'+(need>0? (gh>0?' · <span class="nsChip nsBad">ghate '+F(gh)+'</span>':' · <span class="nsChip nsOk">puru</span>') : '');
+        if(gh>0){ var it=item(sku); short.push({ name:it.name||sku, q:gh, u:it.unit||'' }); }
+      });
+      var c=el('nsCan'); if(!c){ c=document.createElement('div'); c.id='nsCan'; c.className='card'; box.parentNode.insertBefore(c, box); }
+      var h='';
+      if(any) h+='<div>Godown na maal thi <b style="font-size:18px">'+(can===Infinity?0:can)+'</b> nang bani shake'+(n?' (tame '+F(n)+' banavo chho)':'')+'</div>';
+      if(short.length){
+        h+='<div class="sub2" style="color:var(--bad);margin-top:4px">'+short.length+' part ghate chhe</div>'+
+          '<button class="btn2 btn-sm" id="nsShortWa" style="margin-top:6px">Ghatta parts WhatsApp par mokalo</button>';
+      } else if(n) h+='<div class="sub2" style="color:#16a34a;margin-top:4px">Badha part godown ma chhe</div>';
+      c.innerHTML=h||'<div class="sub2">Godown jovu chhu...</div>';
+      var w=el('nsShortWa'); if(w) w.onclick=function(){
+        var nm=item(el('pdCombo').value).name||el('pdCombo').value;
+        var t='*Ghatta parts*\n'+nm+' x '+F(n)+'\n\n'+short.map(function(x,i){ return (i+1)+'. '+x.name+' - '+F(x.q)+' '+x.u; }).join('\n');
+        window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');
+      };
+    });
+  }
+  if(typeof window.scaleBom==='function'){
+    var _sb=window.scaleBom;
+    window.scaleBom=function(){ var r=_sb.apply(this,arguments); safe(prodInfo); return r; };
+    document.addEventListener('input',function(e){ var t=e.target; if(t && (t.id==='pdQty' || (t.classList && t.classList.contains('pdq')))) { clearTimeout(window.__nsPdT); window.__nsPdT=setTimeout(function(){ safe(prodInfo); },350); } },true);
+  }
+
+  // ---------- 12. Rack bharo (scan -> rack lakho -> save -> aagal) ----------
+  function rackFill(sku){
+    var it=sku?item(sku):null;
+    var h='<div style="font-weight:700;font-size:16px">&#128230; Rack bharo</div><div class="sub2" style="margin:4px 0 10px">Item scan karo, rack lakho, Save. Pachhi aagla item.</div>'+
+      '<button class="btn2 nsScanBig" id="nsRkScan">'+QR+' Item scan karo</button>';
+    if(it && it.name){
+      h+='<div class="card"><div style="font-weight:700">'+E(it.name)+'</div><div class="sub2">'+E(it.sc||it.code)+' · hal rack: '+E(it.bin||'nathi')+'</div>'+
+        '<label>Navo rack</label><input id="nsRkIn" value="'+E(it.bin||'')+'" placeholder="B-02-3" style="text-transform:uppercase">'+
+        '<button class="btn" id="nsRkSave" style="margin-top:10px">Save - aagal</button></div>';
+    }
+    h+='<button class="btn2" style="margin-top:8px" onclick="closeModal()">Bandh</button>';
+    modal(h);
+    el('nsRkScan').onclick=function(){ window.__n7Scan(function(c){ if(!item(c).name){ T('Aa code nu item nathi: '+c); return; } rackFill(c); }); };
+    var s=el('nsRkSave'); if(s){ var inp=el('nsRkIn'); inp.focus(); inp.select();
+      var go=function(){ var v=inp.value.trim().toUpperCase(); if(!v){ T('Rack lakho'); return; } s.disabled=true; s.textContent='Save thay chhe...';
+        G.raw('setBinLocations',[U,[{ sku:sku, bin:v }]],function(){ it.bin=v; T('Rack '+v+': '+it.name,true); rackFill(null);
+          setTimeout(function(){ var b=el('nsRkScan'); if(b) b.click(); },300); },
+          function(e){ s.disabled=false; s.textContent='Save - aagal'; T(e&&e.message||'Save na thayu'); }); };
+      s.onclick=go; inp.onkeydown=function(e){ if(e.key==='Enter') go(); };
+    }
+  }
+  window.__nsRackFill=rackFill;
+
+  // ---------- 13. Code bhool: code no prakar ane naam judo ----------
+  var KW={ FUS:/fuse/i, MCB:/\bmcb\b/i, SPD:/\bspd\b/i, LUG:/\blug\b/i, GLD:/gland/i, TRM:/terminal/i, ROD:/\brod\b/i, PIT:/\bpit\b/i, MC4:/mc4/i, BLT:/bolt/i };
+  var KN={ FUS:'Fuse', MCB:'MCB', SPD:'SPD', LUG:'Lug', GLD:'Gland', TRM:'Terminal', ROD:'Rod', PIT:'Pit', MC4:'MC4', BLT:'Bolt' };
+  function codeBugs(){
+    var out=[];
+    (typeof BOOT!=='undefined' && BOOT.items||[]).forEach(function(i){
+      var p=String(i.sc||'').split('-'), sub=p[1]||'', own=KW[sub], nm=String(i.name||'');
+      if(!own || own.test(nm)) return;
+      var other=Object.keys(KW).filter(function(k){ return k!==sub && KW[k].test(nm); });
+      if(other.length) out.push({ code:i.code, sc:i.sc, name:nm, why:'Code '+(KN[sub]||sub)+' no chhe, naam ma '+other.map(function(k){ return KN[k]||k; }).join('/') });
+    });
+    return out;
+  }
+  window.__nsCodeBugs=codeBugs;
+  function showBugs(){
+    var L=codeBugs();
+    modal('<div style="font-weight:700;font-size:16px">Code bhool ('+L.length+')</div><div class="sub2" style="margin:4px 0 8px">Item no code ek prakar no ane naam bija prakar nu. Item par tap karo, category / code sudharo.</div>'+
+      L.map(function(x){ return '<div class="nsRow" data-k="'+E(x.code)+'"><div class="nm"><b>'+E(x.name)+'</b><span>'+E(x.sc)+' · '+E(x.why)+'</span></div></div>'; }).join('')+
+      '<button class="btn2" style="margin-top:8px" onclick="closeModal()">Bandh</button>');
+    el('modalBody').querySelectorAll('[data-k]').forEach(function(d){ d.onclick=function(){ closeModal(); if(typeof openCard==='function') openCard(d.dataset.k); }; });
+  }
+  if(typeof window.paintLean_==='function'){
+    var _pl=window.paintLean_;
+    window.paintLean_=function(){
+      var r=_pl.apply(this,arguments);
+      safe(function(){
+        var body=el('leanBody'); if(!body) return;
+        var bar=document.createElement('div'); bar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px';
+        if(typeof LEANTAB!=='undefined' && LEANTAB==='noRack' && typeof window.__n7Scan==='function'){
+          var b=document.createElement('button'); b.className='btn2 nsScanBig'; b.style.flex='1'; b.innerHTML=QR+' Rack bharo (scan karo)';
+          b.onclick=function(){ rackFill(null); }; bar.appendChild(b);
+        }
+        var n=codeBugs().length;
+        if(n){ var c=document.createElement('button'); c.className='btn2 btn-sm'; c.textContent='Code bhool ('+n+')'; c.onclick=showBugs; bar.appendChild(c); }
+        if(bar.children.length) body.insertBefore(bar, body.firstChild);
+      });
+      return r;
+    };
+  }
+
+  // ---------- chalavo ----------
+  function tick(){ safe(paintTile); safe(scanBox); safe(piBox); safe(billBtn); }
+  var mo=new MutationObserver(function(){ clearTimeout(window.__nsP4T); window.__nsP4T=setTimeout(tick,120); });
+  function start(){ mo.observe(document.body,{ childList:true, subtree:true, attributes:true, attributeFilter:['class'] }); tick(); }
+  if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
 </script>
 

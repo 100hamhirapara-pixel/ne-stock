@@ -11,14 +11,14 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<script src="config.js?v=202612291459"></script>
+<script src="config.js?v=202612291547"></script>
 <script>
 /* ===== NE Stock GitHub app: google.script.run -> NE Stock API (fetch) =====
    Screen e j chhe je Apps Script ma chhe. Fakt server sathe vaat fetch thi thay chhe.
    Server: NE_GhApp.gs (doPost, app:'ne-stock'). PIN e j, niyam server na j. */
 (function(){
   var API=(window.NE_STOCK_CONFIG||{}).API_URL||'';
-  var BUILD='202612291459';
+  var BUILD='202612291547';
   window.NE_GH={ build:BUILD, api:!!API, hooks:{} };
   function err_(m){ var e=new Error(m); e.name='ScriptError'; return e; }
   function call(fn,args,ok,fail,uo){
@@ -6860,15 +6860,18 @@ html.ne-phone #stkBody th:nth-child(5),html.ne-phone #stkBody td:nth-child(5),ht
   }
 
   // ---------- 2. Dispatch OUT ma confirmed PI ----------
-  var WANT_PI='';
+  var WANT_PI='', PI_SEL='', BILL_LBL='Bill no.';
+  safe(function(){ if(typeof MODES!=='undefined' && MODES.DISPATCH) MODES.DISPATCH.ref=BILL_LBL; });
   function goDispatch(pi){
     WANT_PI=pi||'';
     if(typeof openFlow==='function') openFlow('OUT','CUSTOMER'); else if(typeof openEntry==='function') openEntry('DISPATCH');
   }
   function piBox(){
     if(typeof MODE==='undefined' || MODE!=='DISPATCH' || !el('enRef') || el('nsPiBox')) return;
+    PI_SEL='';
+    var rl=el('enRef').previousElementSibling; if(rl && rl.tagName==='LABEL') rl.textContent=BILL_LBL;
     var box=document.createElement('div'); box.id='nsPiBox';
-    box.innerHTML='<label>Confirmed PI (pasand karo to item aapo-aap aave)</label><select id="nsPiSel"><option value="">Order lavu chhu...</option></select><div id="nsPiMiss"></div>';
+    box.innerHTML='<label>PI no. (confirmed PI pasand karo, item aapo-aap aavse)</label><select id="nsPiSel"><option value="">Order lavu chhu...</option></select><div id="nsPiMiss"></div>';
     var lab=el('enRef').previousElementSibling;
     el('enRef').parentNode.insertBefore(box, lab && lab.tagName==='LABEL'?lab:el('enRef'));
     getOrd(function(r){
@@ -6883,9 +6886,9 @@ html.ne-phone #stkBody th:nth-child(5),html.ne-phone #stkBody td:nth-child(5),ht
   }
   function usePI(no){
     var miss=el('nsPiMiss'); if(miss) miss.innerHTML='';
+    PI_SEL=no||'';
     if(!no) return;
     var p=((ORD.v&&ORD.v.orders)||[]).filter(function(x){ return x.pi===no; })[0]; if(!p) return;
-    el('enRef').value=p.pi;
     var ps=el('enParty');
     if(ps){
       if(p.partyCode && ps.querySelector('option[value="'+p.partyCode+'"]')) ps.value=p.partyCode;
@@ -6911,7 +6914,17 @@ html.ne-phone #stkBody th:nth-child(5),html.ne-phone #stkBody td:nth-child(5),ht
   // dispatch save pachhi order taja
   if(typeof window.submitEntry==='function'){
     var _sub=window.submitEntry;
-    window.submitEntry=function(){ ORD.at=0; BAL.at=0; return _sub.apply(this,arguments); };
+    window.submitEntry=function(done){
+      var isD=(typeof MODE!=='undefined' && MODE==='DISPATCH');
+      if(isD && el('enRef') && !el('enRef').value.trim() && (LINES||[]).some(function(l){ return Number(l.qty)>0; })){
+        T('Bill no. lakho - aa jaruri chhe'); el('enRef').focus(); if(typeof done==='function') done(); return; }
+      safe(function(){
+        var rm=el('enRemarks'); if(!rm || !isD || !PI_SEL || !el('nsPiSel') || el('nsPiSel').value!==PI_SEL) return;
+        var v=rm.value.replace(/\s*\[PI:[^\]]*\]/g,'');
+        rm.value=(v?v+' ':'')+'[PI:'+PI_SEL+']';
+      });
+      ORD.at=0; BAL.at=0; return _sub.apply(this,arguments);
+    };
   }
 
   // ---------- 3. IN/OUT ma scan: line umero, fari scan = +1 ----------
@@ -6941,6 +6954,7 @@ html.ne-phone #stkBody th:nth-child(5),html.ne-phone #stkBody td:nth-child(5),ht
     im.src=u;
   }
   function takePhoto(cb){
+    if(typeof window.__nsPick==='function'){ window.__nsPick(function(f){ shrink(f,cb); }); return; }
     if(!camIn){ camIn=document.createElement('input'); camIn.type='file'; camIn.accept='image/*'; camIn.setAttribute('capture','environment');
       camIn.style.display='none'; document.body.appendChild(camIn);
       camIn.onchange=function(){ var f=camIn.files&&camIn.files[0], k=camCb; camIn.value=''; if(f&&k) shrink(f,k); }; }
@@ -7130,6 +7144,148 @@ html.ne-phone #stkBody th:nth-child(5),html.ne-phone #stkBody td:nth-child(5),ht
   var mo=new MutationObserver(function(){ clearTimeout(window.__nsP4T); window.__nsP4T=setTimeout(tick,120); });
   function start(){ mo.observe(document.body,{ childList:true, subtree:true, attributes:true, attributeFilter:['class'] }); tick(); }
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
+})();
+</script>
+
+<!-- NE STOCK PLUS 5: photo - Camera ke Gallery, pachhi crop / ghumavo -->
+<style>
+#nsPk,#nsCr{position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+#nsPk .sh{background:var(--card,#fff);width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px 14px 22px;position:relative}
+#nsPk .sh b{display:block;font-size:15px;margin-bottom:12px}
+#nsPk .op{display:flex;gap:10px}
+#nsPk .op button{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px;border-radius:12px;border:1px solid var(--line,#ddd);background:transparent;color:inherit;font-size:14px;font-weight:600}
+#nsPk .op svg{width:28px;height:28px;color:#1e8e3e}
+.nsX2{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:50%;border:none;background:rgba(127,127,127,.18);color:inherit;font-size:20px;line-height:36px;padding:0}
+#nsCr{background:#000;flex-direction:column;align-items:stretch;justify-content:flex-start}
+#nsCr .top{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;color:#fff;font-weight:600}
+#nsCr .top button{background:rgba(255,255,255,.15);color:#fff;border:none;border-radius:50%;width:38px;height:38px;font-size:20px;padding:0}
+#nsCr .stage{flex:1;position:relative;overflow:hidden;touch-action:none}
+#nsCr canvas{position:absolute;left:0;top:0}
+#nsCr .box{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.55);touch-action:none}
+#nsCr .box i{position:absolute;width:26px;height:26px;border:4px solid #22c55e;background:transparent}
+#nsCr .box i.tl{left:-6px;top:-6px;border-right:none;border-bottom:none}
+#nsCr .box i.tr{right:-6px;top:-6px;border-left:none;border-bottom:none}
+#nsCr .box i.bl{left:-6px;bottom:-6px;border-right:none;border-top:none}
+#nsCr .box i.br{right:-6px;bottom:-6px;border-left:none;border-top:none}
+#nsCr .bar{display:flex;gap:8px;padding:10px 12px 16px}
+#nsCr .bar button{flex:1;padding:13px 6px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font-size:14px;font-weight:600}
+#nsCr .bar button.ok{background:#1e8e3e;border-color:#1e8e3e}
+</style>
+<script>
+(function(){
+  var safe=function(f){ try{ return f(); }catch(e){ if(window.console) console.log('NE plus5:',e); } };
+  function T(m,ok){ if(typeof toast==='function') toast(m,ok); }
+  var ICAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>';
+  var IGAL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>';
+
+  // ---------- 1. Camera ke Gallery ----------
+  var inCam=null, inGal=null, pickCb=null;
+  function mkIn(cap){
+    var i=document.createElement('input'); i.type='file'; i.accept='image/*'; if(cap) i.setAttribute('capture','environment');
+    i.style.display='none'; document.body.appendChild(i);
+    i.onchange=function(){ var f=i.files&&i.files[0], k=pickCb; i.value=''; pickCb=null; if(f&&k) crop(f,k); };
+    return i;
+  }
+  function closePk(){ var p=document.getElementById('nsPk'); if(p) p.remove(); }
+  function pick(cb, title){
+    closePk(); if(!inCam) inCam=mkIn(true); if(!inGal) inGal=mkIn(false);
+    var p=document.createElement('div'); p.id='nsPk';
+    p.innerHTML='<div class="sh"><button class="nsX2" type="button" aria-label="Bandh">&#10005;</button><b>'+(title||'Photo')+'</b>'+
+      '<div class="op"><button type="button" data-k="c">'+ICAM+'Camera thi lo</button><button type="button" data-k="g">'+IGAL+'Gallery mathi</button></div></div>';
+    document.body.appendChild(p);
+    p.onclick=function(e){ if(e.target===p) closePk(); };
+    p.querySelector('.nsX2').onclick=closePk;
+    p.querySelectorAll('[data-k]').forEach(function(b){ b.onclick=function(){ closePk(); pickCb=cb; (b.dataset.k==='c'?inCam:inGal).click(); }; });
+  }
+
+  // ---------- 2. Crop ane ghumavo ----------
+  function crop(file, cb){
+    var u=URL.createObjectURL(file), src=new Image();
+    src.onerror=function(){ URL.revokeObjectURL(u); T('Photo kholai nahi - biji pasand karo'); };
+    src.onload=function(){ URL.revokeObjectURL(u); open(src); };
+    src.src=u;
+    function open(img){
+      var rot=0, ov=document.createElement('div'); ov.id='nsCr';
+      ov.innerHTML='<div class="top"><span>Photo kapo (khuna khencho)</span><button type="button" aria-label="Bandh">&#10005;</button></div>'+
+        '<div class="stage"><canvas></canvas><div class="box"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div></div>'+
+        '<div class="bar"><button type="button" data-a="r">&#8635; Ghumavo</button><button type="button" data-a="f">Aakho</button><button type="button" class="ok" data-a="o">&#10003; Barabar</button></div>';
+      document.body.appendChild(ov);
+      var st=ov.querySelector('.stage'), cv=ov.querySelector('canvas'), bx=ov.querySelector('.box');
+      var W=0,H=0,sc=1,ox=0,oy=0,r={x:0,y:0,w:0,h:0}, MIN=40;
+      function iw(){ return rot%180? img.height : img.width; }
+      function ih(){ return rot%180? img.width : img.height; }
+      function draw(){
+        W=st.clientWidth; H=st.clientHeight;
+        sc=Math.min((W-24)/iw(), (H-24)/ih(), 1e9);
+        var dw=Math.round(iw()*sc), dh=Math.round(ih()*sc); ox=Math.round((W-dw)/2); oy=Math.round((H-dh)/2);
+        var dpr=window.devicePixelRatio||1;
+        cv.width=dw*dpr; cv.height=dh*dpr; cv.style.width=dw+'px'; cv.style.height=dh+'px'; cv.style.left=ox+'px'; cv.style.top=oy+'px';
+        var g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.translate(dw/2,dh/2); g.rotate(rot*Math.PI/180);
+        var a=rot%180? dh:dw, b=rot%180? dw:dh; g.drawImage(img,-a/2,-b/2,a,b);
+        var m=Math.round(Math.min(dw,dh)*0.06); r={x:ox+m,y:oy+m,w:dw-2*m,h:dh-2*m}; put();
+      }
+      function put(){ bx.style.left=r.x+'px'; bx.style.top=r.y+'px'; bx.style.width=r.w+'px'; bx.style.height=r.h+'px'; }
+      function lim(){
+        var L=ox,Tp=oy,R=ox+parseFloat(cv.style.width),B=oy+parseFloat(cv.style.height);
+        r.w=Math.max(MIN,Math.min(r.w,R-L)); r.h=Math.max(MIN,Math.min(r.h,B-Tp));
+        r.x=Math.max(L,Math.min(r.x,R-r.w)); r.y=Math.max(Tp,Math.min(r.y,B-r.h));
+      }
+      var drag=null;
+      function down(e){
+        var t=e.target, k=t.tagName==='I'?t.className:(t===bx?'mv':null); if(!k) return;
+        e.preventDefault(); drag={k:k,sx:e.clientX,sy:e.clientY,r:{x:r.x,y:r.y,w:r.w,h:r.h}};
+        try{ st.setPointerCapture(e.pointerId); }catch(x){}
+      }
+      function move(e){
+        if(!drag) return; e.preventDefault();
+        var dx=e.clientX-drag.sx, dy=e.clientY-drag.sy, o=drag.r, k=drag.k;
+        var L=ox,Tp=oy,R=ox+parseFloat(cv.style.width),B=oy+parseFloat(cv.style.height);
+        if(k==='mv'){ r.x=o.x+dx; r.y=o.y+dy; r.w=o.w; r.h=o.h; lim(); put(); return; }
+        var x1=o.x,y1=o.y,x2=o.x+o.w,y2=o.y+o.h;
+        if(k.indexOf('l')>=0) x1=Math.max(L,Math.min(o.x+dx,x2-MIN));
+        if(k.indexOf('r')>=0) x2=Math.min(R,Math.max(o.x+o.w+dx,x1+MIN));
+        if(k.indexOf('t')>=0) y1=Math.max(Tp,Math.min(o.y+dy,y2-MIN));
+        if(k.indexOf('b')>=0) y2=Math.min(B,Math.max(o.y+o.h+dy,y1+MIN));
+        r={x:x1,y:y1,w:x2-x1,h:y2-y1}; put();
+      }
+      function up(){ drag=null; }
+      st.addEventListener('pointerdown',down); st.addEventListener('pointermove',move);
+      st.addEventListener('pointerup',up); st.addEventListener('pointercancel',up);
+      function close(){ window.removeEventListener('resize',draw); ov.remove(); }
+      function out(full){
+        // rotate aakhi photo, pachhi box no bhag
+        var fw=iw(), fh=ih(), c=document.createElement('canvas'); c.width=fw; c.height=fh;
+        var g=c.getContext('2d'); g.translate(fw/2,fh/2); g.rotate(rot*Math.PI/180); g.drawImage(img,-img.width/2,-img.height/2);
+        var sx=0,sy=0,sw=fw,sh=fh;
+        if(!full){ sx=Math.round((r.x-ox)/sc); sy=Math.round((r.y-oy)/sc); sw=Math.round(r.w/sc); sh=Math.round(r.h/sc);
+          sx=Math.max(0,sx); sy=Math.max(0,sy); sw=Math.min(fw-sx,sw); sh=Math.min(fh-sy,sh); }
+        var k=Math.min(1,2000/Math.max(sw,sh)), o=document.createElement('canvas');
+        o.width=Math.max(1,Math.round(sw*k)); o.height=Math.max(1,Math.round(sh*k));
+        o.getContext('2d').drawImage(c,sx,sy,sw,sh,0,0,o.width,o.height);
+        o.toBlob(function(b){
+          close(); if(!b){ T('Photo bani nahi - fari lo'); return; }
+          var f; try{ f=new File([b],'photo.jpg',{type:'image/jpeg'}); }catch(x){ f=b; }
+          cb(f);
+        },'image/jpeg',0.9);
+      }
+      ov.querySelector('.top button').onclick=close;
+      ov.querySelectorAll('[data-a]').forEach(function(b){ b.onclick=function(){
+        var a=b.dataset.a; if(a==='r'){ rot=(rot+90)%360; draw(); } else out(a==='f');
+      }; });
+      window.addEventListener('resize',draw);
+      requestAnimationFrame(draw);
+    }
+  }
+  window.__nsPick=pick; window.__nsCrop=crop;
+
+  // ---------- 3. Item card no "Photo leva / badlo" ----------
+  document.addEventListener('click',function(e){
+    var lab=e.target.closest && e.target.closest('label'); if(!lab) return;
+    var inp=lab.querySelector('input[type=file][accept^="image"]'); if(!inp) return;
+    var h=inp.getAttribute('onchange')||''; if(h.indexOf('__n2Up')<0 || typeof window.__n2Up!=='function') return;
+    e.preventDefault(); e.stopPropagation();
+    pick(function(f){ window.__n2Up({ files:[f], value:'' }); }, 'Item photo');
+  }, true);
 })();
 </script>
 

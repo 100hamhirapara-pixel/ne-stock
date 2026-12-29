@@ -11,14 +11,14 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<script src="config.js?v=202612291448"></script>
+<script src="config.js?v=202612291459"></script>
 <script>
 /* ===== NE Stock GitHub app: google.script.run -> NE Stock API (fetch) =====
    Screen e j chhe je Apps Script ma chhe. Fakt server sathe vaat fetch thi thay chhe.
    Server: NE_GhApp.gs (doPost, app:'ne-stock'). PIN e j, niyam server na j. */
 (function(){
   var API=(window.NE_STOCK_CONFIG||{}).API_URL||'';
-  var BUILD='202612291448';
+  var BUILD='202612291459';
   window.NE_GH={ build:BUILD, api:!!API, hooks:{} };
   function err_(m){ var e=new Error(m); e.name='ScriptError'; return e; }
   function call(fn,args,ok,fail,uo){
@@ -6669,6 +6669,27 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
 .nsScanBig{display:flex !important;align-items:center;justify-content:center;gap:8px;background:#1e8e3e !important;color:#fff !important;margin:0 0 10px}
 .nsScanBig svg,.nsCam svg{width:20px;height:20px}
 .nsCam{display:flex !important;align-items:center;justify-content:center;gap:8px;margin-bottom:8px}
+
+/* design glitch sudhar */
+#btnSave,#btnCount,#btnMake,#btnNeg,#btnDmg{box-shadow:0 0 0 10px var(--bg),0 6px 18px rgba(0,0,0,.18) !important}
+#btnSave.ns-empty{opacity:1 !important;background:#a9d4b5 !important;color:#fff !important}
+#nsX{position:sticky;top:8px;z-index:5;height:0;display:flex;justify-content:flex-end;pointer-events:none}
+#nsX button{pointer-events:auto;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card,#fff);
+  color:var(--txt);font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0;margin:8px 8px 0 0;
+  box-shadow:0 2px 8px rgba(0,0,0,.12);cursor:pointer}
+#nsX button:active{transform:scale(.94)}
+#modalBody > :first-child{padding-right:46px}
+.nsHideClose{display:none !important}
+#ver{display:none !important}
+html.ne-phone #stkBody th:nth-child(5),html.ne-phone #stkBody td:nth-child(5),html.ne-phone #stkBody th:nth-child(6),html.ne-phone #stkBody td:nth-child(6){display:none}
+#nsPO .ic{width:44px;height:44px;border-radius:12px;background:#e8f5ec;color:#1e8e3e;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+#nsPO .ic svg{width:24px;height:24px}
+#n7ScCnt{display:flex !important;width:100%;align-items:center;justify-content:center;gap:8px;background:#1e8e3e !important;color:#fff !important;border-color:#1e8e3e !important}
+#n7ScCnt svg,#n7ScPk svg{width:20px;height:20px}
+#n7ScPk{display:inline-flex !important;align-items:center;justify-content:center;background:#1e8e3e !important;color:#fff !important;border-color:#1e8e3e !important}
+#entryHead .tabs{flex-wrap:wrap !important;overflow:visible !important}
+#entryHead .tabs .tab{flex:1 1 auto;text-align:center}
+#who{font-size:14px !important;font-weight:600;color:#fff !important;opacity:.95}
 </style>
 <script>
 (function(){
@@ -6682,8 +6703,10 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
   var R=function(x){ return Math.round((Number(x)||0)*1000)/1000; };
   var safe=function(f){ try{ return f(); }catch(e){ if(window.console) console.log('NE plus4:',e); } };
   var CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+  var TRUCK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>';
   var QR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/><path d="M8 8h3v3H8zM13 13h3v3h-3z"/></svg>';
   function item(c){ return typeof itemBy_==='function'? itemBy_(c) : {}; }
+  function dmy(d){ var m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m? m[3]+'-'+m[2]+'-'+m[1] : d; }
   function modal(h){ el('modalBody').innerHTML=h; el('modal').classList.remove('hide'); }
 
   // ---------- data: godown stock, pending order ----------
@@ -6734,7 +6757,7 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
     var t=el('nsPO');
     if(!t){
       t=document.createElement('div'); t.id='nsPO'; t.className='card';
-      t.innerHTML='<div><div class="t">&#128230; Pending order</div><div class="s">Confirmed PI - haju dispatch baki</div></div><div class="n">...</div>';
+      t.innerHTML='<div class="ic">'+TRUCK+'</div><div><div class="t">Pending order</div><div class="s">Confirmed PI - haju dispatch baki</div></div><div class="n">...</div>';
       t.onclick=function(){ openPO(); };
       var wrap=home.querySelector('.wrap')||home; var first=wrap.querySelector('.card,#homeBanner');
       if(el('homeBanner') && el('homeBanner').parentNode===wrap) wrap.insertBefore(t, el('homeBanner').nextSibling);
@@ -6756,8 +6779,8 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
   window.__nsOpenPO=openPO;
   function paintPO(r,b,err){
     var o=(r&&r.orders)||[], need=plan(o,b), c=custs(o);
-    var h='<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:700;font-size:16px">&#128230; Pending order</div>'+
-      '<button class="btn2 btn-sm" onclick="closeModal()">Bandh</button></div>'+
+    var h='<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:700;font-size:16px">Pending order</div>'+
+      '</div>'+
       '<div class="sub2" style="margin-top:4px">Confirmed PI ('+E(r&&r.from||'')+' thi). Dispatch ma PI pasand karo etle aapo-aap ochhu thay.</div>';
     if(err) h+='<div class="sub2" style="color:var(--bad);margin-top:6px">'+E(err.message||err)+'</div>';
     if(POV.cust){
@@ -6801,7 +6824,7 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
     });
   }
   function piCard(p,b){
-    var h='<div class="nsPI"><div class="hd"><span>'+E(p.pi)+'</span><span class="sub2" style="font-weight:400">'+E(p.date)+(p.sales?' · '+E(p.sales):'')+'</span></div>';
+    var h='<div class="nsPI"><div class="hd"><span>'+E(p.pi)+'</span><span class="sub2" style="font-weight:400">'+E(dmy(p.date))+(p.sales?' · '+E(p.sales):'')+'</span></div>';
     p.lines.forEach(function(l){
       if(!(l.bal>0)) return;
       var it=l.sku?item(l.sku):null;
@@ -6851,7 +6874,9 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
     getOrd(function(r){
       var s=el('nsPiSel'); if(!s) return;
       var o=(r&&r.orders)||[];
-      s.innerHTML='<option value="">-- PI vagar (juno rasto) --</option>'+o.map(function(p){ return '<option value="'+E(p.pi)+'">'+E(p.pi)+' · '+E(p.party)+' · '+p.bal+' item</option>'; }).join('');
+      if(!o.length){ s.innerHTML='<option value="">Haal koi confirmed PI baki nathi</option>'; s.disabled=true; return; }
+      s.disabled=false;
+      s.innerHTML='<option value="">-- PI pasand karo --</option>'+o.map(function(p){ return '<option value="'+E(p.pi)+'">'+E(p.pi)+' · '+E(p.party)+' · '+p.bal+' item</option>'; }).join('');
       s.onchange=function(){ usePI(s.value); };
       if(WANT_PI){ s.value=WANT_PI; WANT_PI=''; if(s.value) usePI(s.value); }
     }, true);
@@ -7019,7 +7044,6 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
         '<label>Navo rack</label><input id="nsRkIn" value="'+E(it.bin||'')+'" placeholder="B-02-3" style="text-transform:uppercase">'+
         '<button class="btn" id="nsRkSave" style="margin-top:10px">Save - aagal</button></div>';
     }
-    h+='<button class="btn2" style="margin-top:8px" onclick="closeModal()">Bandh</button>';
     modal(h);
     el('nsRkScan').onclick=function(){ window.__n7Scan(function(c){ if(!item(c).name){ T('Aa code nu item nathi: '+c); return; } rackFill(c); }); };
     var s=el('nsRkSave'); if(s){ var inp=el('nsRkIn'); inp.focus(); inp.select();
@@ -7049,8 +7073,7 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
   function showBugs(){
     var L=codeBugs();
     modal('<div style="font-weight:700;font-size:16px">Code bhool ('+L.length+')</div><div class="sub2" style="margin:4px 0 8px">Item no code ek prakar no ane naam bija prakar nu. Item par tap karo, category / code sudharo.</div>'+
-      L.map(function(x){ return '<div class="nsRow" data-k="'+E(x.code)+'"><div class="nm"><b>'+E(x.name)+'</b><span>'+E(x.sc)+' · '+E(x.why)+'</span></div></div>'; }).join('')+
-      '<button class="btn2" style="margin-top:8px" onclick="closeModal()">Bandh</button>');
+      L.map(function(x){ return '<div class="nsRow" data-k="'+E(x.code)+'"><div class="nm"><b>'+E(x.name)+'</b><span>'+E(x.sc)+' · '+E(x.why)+'</span></div></div>'; }).join(''));
     el('modalBody').querySelectorAll('[data-k]').forEach(function(d){ d.onclick=function(){ closeModal(); if(typeof openCard==='function') openCard(d.dataset.k); }; });
   }
   if(typeof window.paintLean_==='function'){
@@ -7073,7 +7096,37 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
   }
 
   // ---------- chalavo ----------
-  function tick(){ safe(paintTile); safe(scanBox); safe(piBox); safe(billBtn); }
+  // ---------- ✕ (bandh) ane chalu tab dekhay ----------
+  function xBtn(){
+    var m=el('modal'); if(!m) return;
+    var inner=m.querySelector('.inner'); if(inner && !el('nsX')){
+      var d=document.createElement('div'); d.id='nsX';
+      d.innerHTML='<button type="button" aria-label="Bandh" title="Bandh">&#10005;</button>';
+      d.firstChild.onclick=function(){ if(typeof closeModal==='function') closeModal(); else m.classList.add('hide'); };
+      inner.insertBefore(d, inner.firstChild);
+    }
+    var mb=el('modalBody'); if(!mb) return;
+    mb.querySelectorAll('button').forEach(function(b){
+      var oc=(b.getAttribute('onclick')||'').replace(/\s/g,''), t=b.textContent.trim().toLowerCase();
+      if(oc==='closeModal()' && ['close','done','bandh','ok'].indexOf(t)>-1) b.classList.add('nsHideClose');
+    });
+  }
+  function tabsShow(){
+    document.querySelectorAll('.tabs').forEach(function(bar){
+      var on=bar.querySelector('.tab.on'); if(!on || bar.scrollWidth<=bar.clientWidth+2 || bar.__nsOn===on) return;
+      bar.__nsOn=on; var x=on.offsetLeft-bar.offsetLeft-(bar.clientWidth-on.offsetWidth)/2; bar.scrollLeft=Math.max(0,x);
+    });
+  }
+  function whoName(){
+    var w=el('who'); if(!w || !hasU()) return;
+    var n=String(U.name||'').trim(); if(n && w.textContent!==n) w.textContent=n;
+  }
+  function looks(){
+    var c=el('n7ScCnt'); if(c && !c.__ns){ c.__ns=1; c.innerHTML=QR+' Scan karo'; }
+    var p=el('n7ScPk'); if(p && !p.__ns){ p.__ns=1; p.innerHTML=QR; }
+    document.querySelectorAll('#stkBody th').forEach(function(th){ if(th.textContent.trim()==='Main') th.textContent='Godown'; });
+  }
+  function tick(){ safe(whoName); safe(looks); safe(paintTile); safe(scanBox); safe(piBox); safe(billBtn); safe(xBtn); safe(tabsShow); }
   var mo=new MutationObserver(function(){ clearTimeout(window.__nsP4T); window.__nsP4T=setTimeout(tick,120); });
   function start(){ mo.observe(document.body,{ childList:true, subtree:true, attributes:true, attributeFilter:['class'] }); tick(); }
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);

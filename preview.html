@@ -11,14 +11,14 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<script src="config.js?v=202612291455"></script>
+<script src="config.js?v=202612291459"></script>
 <script>
 /* ===== NE Stock GitHub app: google.script.run -> NE Stock API (fetch) =====
    Screen e j chhe je Apps Script ma chhe. Fakt server sathe vaat fetch thi thay chhe.
    Server: NE_GhApp.gs (doPost, app:'ne-stock'). PIN e j, niyam server na j. */
 (function(){
   var API=(window.NE_STOCK_CONFIG||{}).API_URL||'';
-  var BUILD='202612291455';
+  var BUILD='202612291459';
   window.NE_GH={ build:BUILD, api:!!API, hooks:{} };
   function err_(m){ var e=new Error(m); e.name='ScriptError'; return e; }
   function call(fn,args,ok,fail,uo){
@@ -6681,6 +6681,14 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
 #modalBody > :first-child{padding-right:46px}
 .nsHideClose{display:none !important}
 #ver{display:none !important}
+html.ne-phone #stkBody th:nth-child(5),html.ne-phone #stkBody td:nth-child(5),html.ne-phone #stkBody th:nth-child(6),html.ne-phone #stkBody td:nth-child(6){display:none}
+#nsPO .ic{width:44px;height:44px;border-radius:12px;background:#e8f5ec;color:#1e8e3e;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+#nsPO .ic svg{width:24px;height:24px}
+#n7ScCnt{display:flex !important;width:100%;align-items:center;justify-content:center;gap:8px;background:#1e8e3e !important;color:#fff !important;border-color:#1e8e3e !important}
+#n7ScCnt svg,#n7ScPk svg{width:20px;height:20px}
+#n7ScPk{display:inline-flex !important;align-items:center;justify-content:center;background:#1e8e3e !important;color:#fff !important;border-color:#1e8e3e !important}
+#entryHead .tabs{flex-wrap:wrap !important;overflow:visible !important}
+#entryHead .tabs .tab{flex:1 1 auto;text-align:center}
 #who{font-size:14px !important;font-weight:600;color:#fff !important;opacity:.95}
 </style>
 <script>
@@ -6695,8 +6703,10 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
   var R=function(x){ return Math.round((Number(x)||0)*1000)/1000; };
   var safe=function(f){ try{ return f(); }catch(e){ if(window.console) console.log('NE plus4:',e); } };
   var CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+  var TRUCK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>';
   var QR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/><path d="M8 8h3v3H8zM13 13h3v3h-3z"/></svg>';
   function item(c){ return typeof itemBy_==='function'? itemBy_(c) : {}; }
+  function dmy(d){ var m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m? m[3]+'-'+m[2]+'-'+m[1] : d; }
   function modal(h){ el('modalBody').innerHTML=h; el('modal').classList.remove('hide'); }
 
   // ---------- data: godown stock, pending order ----------
@@ -6747,7 +6757,7 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
     var t=el('nsPO');
     if(!t){
       t=document.createElement('div'); t.id='nsPO'; t.className='card';
-      t.innerHTML='<div><div class="t">&#128230; Pending order</div><div class="s">Confirmed PI - haju dispatch baki</div></div><div class="n">...</div>';
+      t.innerHTML='<div class="ic">'+TRUCK+'</div><div><div class="t">Pending order</div><div class="s">Confirmed PI - haju dispatch baki</div></div><div class="n">...</div>';
       t.onclick=function(){ openPO(); };
       var wrap=home.querySelector('.wrap')||home; var first=wrap.querySelector('.card,#homeBanner');
       if(el('homeBanner') && el('homeBanner').parentNode===wrap) wrap.insertBefore(t, el('homeBanner').nextSibling);
@@ -6769,7 +6779,7 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
   window.__nsOpenPO=openPO;
   function paintPO(r,b,err){
     var o=(r&&r.orders)||[], need=plan(o,b), c=custs(o);
-    var h='<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:700;font-size:16px">&#128230; Pending order</div>'+
+    var h='<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:700;font-size:16px">Pending order</div>'+
       '</div>'+
       '<div class="sub2" style="margin-top:4px">Confirmed PI ('+E(r&&r.from||'')+' thi). Dispatch ma PI pasand karo etle aapo-aap ochhu thay.</div>';
     if(err) h+='<div class="sub2" style="color:var(--bad);margin-top:6px">'+E(err.message||err)+'</div>';
@@ -6814,7 +6824,7 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
     });
   }
   function piCard(p,b){
-    var h='<div class="nsPI"><div class="hd"><span>'+E(p.pi)+'</span><span class="sub2" style="font-weight:400">'+E(p.date)+(p.sales?' · '+E(p.sales):'')+'</span></div>';
+    var h='<div class="nsPI"><div class="hd"><span>'+E(p.pi)+'</span><span class="sub2" style="font-weight:400">'+E(dmy(p.date))+(p.sales?' · '+E(p.sales):'')+'</span></div>';
     p.lines.forEach(function(l){
       if(!(l.bal>0)) return;
       var it=l.sku?item(l.sku):null;
@@ -7111,7 +7121,12 @@ html.ne-phone #entryHead .row.ns-veh > div{flex:1 1 100% !important}
     var w=el('who'); if(!w || !hasU()) return;
     var n=String(U.name||'').trim(); if(n && w.textContent!==n) w.textContent=n;
   }
-  function tick(){ safe(whoName); safe(paintTile); safe(scanBox); safe(piBox); safe(billBtn); safe(xBtn); safe(tabsShow); }
+  function looks(){
+    var c=el('n7ScCnt'); if(c && !c.__ns){ c.__ns=1; c.innerHTML=QR+' Scan karo'; }
+    var p=el('n7ScPk'); if(p && !p.__ns){ p.__ns=1; p.innerHTML=QR; }
+    document.querySelectorAll('#stkBody th').forEach(function(th){ if(th.textContent.trim()==='Main') th.textContent='Godown'; });
+  }
+  function tick(){ safe(whoName); safe(looks); safe(paintTile); safe(scanBox); safe(piBox); safe(billBtn); safe(xBtn); safe(tabsShow); }
   var mo=new MutationObserver(function(){ clearTimeout(window.__nsP4T); window.__nsP4T=setTimeout(tick,120); });
   function start(){ mo.observe(document.body,{ childList:true, subtree:true, attributes:true, attributeFilter:['class'] }); tick(); }
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);

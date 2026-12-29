@@ -11,14 +11,14 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<script src="config.js?v=202612291135"></script>
+<script src="config.js?v=202612291158"></script>
 <script>
 /* ===== NE Stock GitHub app: google.script.run -> NE Stock API (fetch) =====
    Screen e j chhe je Apps Script ma chhe. Fakt server sathe vaat fetch thi thay chhe.
    Server: NE_GhApp.gs (doPost, app:'ne-stock'). PIN e j, niyam server na j. */
 (function(){
   var API=(window.NE_STOCK_CONFIG||{}).API_URL||'';
-  var BUILD='202612291135';
+  var BUILD='202612291158';
   window.NE_GH={ build:BUILD, api:!!API };
   function err_(m){ var e=new Error(m); e.name='ScriptError'; return e; }
   function call(fn,args,ok,fail,uo){
@@ -962,7 +962,7 @@ function renderStock(){
     if(ia!==ib) return ia-ib;
     var ka=a.sc||('~'+a.name), kb=b.sc||('~'+b.name); return ka>kb?1:-1;
   });
-  var allN=rows.length; rows=rows.slice(0,1500);
+  var allN=rows.length; var shownN={}; rows.forEach(function(r){ var k=r.cat||'Uncategorised'; shownN[k]=(shownN[k]||0)+1; }); rows=rows.slice(0,1500);
 
   if(!rows.length){ $('stkBody').innerHTML='<div class="spin">Nothing matches that filter</div>'; return; }
   var v=canSeeValue();
@@ -973,7 +973,7 @@ function renderStock(){
     var c=r.cat||'Uncategorised';
     if(c!==last){ last=c; var t=taxCat_(c);
       h+='<tr><td colspan="'+cols+'" style="padding-top:14px;font-weight:700;color:var(--acc)">'+
-         (t?t.code+' &middot; ':'')+esc(c)+' <span class="sub2">('+cats[c]+')</span></td></tr>'; }
+         (t?t.code+' &middot; ':'')+esc(c)+' <span class="sub2">('+(shownN[c]!==cats[c]? shownN[c]+' / '+cats[c] : cats[c])+')</span></td></tr>'; }
     h+='<tr onclick="openCard(\''+r.code+'\')" style="cursor:pointer"><td>'+
        '<div style="font-weight:600">'+tag_(r)+esc(r.name)+recBadge_(r.code)+
        (r.min>0&&r.free<=r.min?' <span class="pill p-rop">REORDER</span>':'')+
@@ -6131,5 +6131,94 @@ html.ne-phone #n8Nav button.on span:last-child{font-weight:800}
 /* Toast niche patti upar */
 html.ne-phone #toast{bottom:calc(92px + env(safe-area-inset-bottom)) !important}
 </style>
+
+<script>
+/* ===== NE STOCK GITHUB PLUS (29 Dec 2026) =====
+   1. Login yaad: aaj na divas mate aa phone par PIN yaad rahe (Logout ke khoto PIN thi nikli jay).
+   2. Stock list jaldi: chhelli vaar no stock turant dekhay, taju pachhal thi aave.
+   3. Aaje dhyan ginti: board aave pachhi lal/pila ginti fari gani.
+   Server na niyam ke data ma koi badlav nathi. */
+(function(){
+  if(window.__nePlus) return; window.__nePlus=true;
+  function el(id){ return document.getElementById(id); }
+  function safe(f){ try{ return f(); }catch(e){ if(window.console) console.log('NE plus:', e); } }
+  function hasU(){ return typeof U!=='undefined' && U && U.pin; }
+
+  // ---------- 1. login yaad ----------
+  var SK='ne_sess';                       // 'ne_' thi chalu: logout / khoto PIN par clearLocal_ aape kadhi nakhe
+  function endOfDay(){ var d=new Date(); d.setHours(23,59,59,999); return d.getTime(); }
+  function readSess(){ try{ var o=JSON.parse(localStorage.getItem(SK)||'null');
+    if(!o || !o.p || !o.x || Date.now()>o.x){ localStorage.removeItem(SK); return null; } return o; }catch(e){ return null; } }
+  function saveSess(pin){ try{ localStorage.setItem(SK, JSON.stringify({ p:pin, x:endOfDay() })); }catch(e){} }
+  if(typeof window.doLogin==='function'){
+    var _dl=window.doLogin;
+    window.doLogin=function(){
+      var pe=el('pin'), pin=pe? String(pe.value||'').trim() : '';
+      var r=_dl.apply(this,arguments);
+      if(pin){ var n=0, t=setInterval(function(){
+        n++;
+        if(hasU() && U.pin===pin && typeof BOOT!=='undefined' && BOOT && BOOT.ok!==false){ saveSess(pin); clearInterval(t); }
+        else if(n>480) clearInterval(t);  // 2 minute
+      },250); }
+      return r;
+    };
+  }
+  function autoLogin(){
+    if(hasU()) return;
+    var s=readSess(), pe=el('pin'); if(!s || !pe || typeof window.doLogin!=='function') return;
+    pe.value=s.p; window.doLogin(); pe.value='';
+  }
+  window.addEventListener('load', function(){ setTimeout(function(){ safe(autoLogin); }, 30); });
+
+  // ---------- 2. stock list jaldi ----------
+  var cachedRef=null, savedRef=null;
+  function note(show){
+    var b=el('stkBody'); if(!b) return;
+    var n=el('nsStkNote');
+    if(!n){ n=document.createElement('div'); n.id='nsStkNote';
+      n.style.cssText='font-size:12.5px;color:#8a6d00;background:#fff7d6;border:1px solid #f0dc8c;border-radius:10px;padding:6px 10px;margin:0 0 8px';
+      n.textContent='Chhelli vaar no stock dekhay chhe. Taju stock aave chhe...';
+      b.parentNode.insertBefore(n,b); }
+    n.style.display=show?'':'none';
+  }
+  if(typeof window.openStock==='function'){
+    var _os=window.openStock;
+    window.openStock=function(){
+      safe(function(){
+        if(hasU() && (!STOCK || !STOCK.length) && typeof readCache_==='function'){
+          var c=readCache_('stock_'+U.pin);
+          if(c && c.length){ STOCK=c; cachedRef=c; note(true); }
+        }
+      });
+      return _os.apply(this,arguments);
+    };
+  }
+  if(typeof window.renderStock==='function'){
+    var _rs=window.renderStock;
+    window.renderStock=function(){
+      var r=_rs.apply(this,arguments);
+      safe(function(){
+        if(STOCK!==cachedRef){ note(false);
+          if(STOCK && STOCK.length && STOCK!==savedRef && hasU() && typeof writeCache_==='function'){ savedRef=STOCK; writeCache_('stock_'+U.pin, STOCK); } }
+      });
+      return r;
+    };
+  }
+
+  // ---------- 3. aaje dhyan ginti ----------
+  var mo=null, tm=null;
+  function recount(){
+    if(typeof window.__n6Arrange!=='function') return;
+    if(mo) mo.disconnect();
+    window.__n6Arrange();
+    if(mo){ mo.takeRecords(); watch(); }
+  }
+  function watch(){ var h=el('scHome'); if(h && mo) mo.observe(h,{childList:true,subtree:true}); }
+  if(window.MutationObserver){
+    mo=new MutationObserver(function(){ clearTimeout(tm); tm=setTimeout(function(){ safe(recount); },250); });
+    if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',watch); else watch();
+  }
+})();
+</script>
 
 </html>  

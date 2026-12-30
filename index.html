@@ -11,14 +11,14 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<script src="config.js?v=202612291551"></script>
+<script src="config.js?v=202612301051"></script>
 <script>
 /* ===== NE Stock GitHub app: google.script.run -> NE Stock API (fetch) =====
    Screen e j chhe je Apps Script ma chhe. Fakt server sathe vaat fetch thi thay chhe.
    Server: NE_GhApp.gs (doPost, app:'ne-stock'). PIN e j, niyam server na j. */
 (function(){
   var API=(window.NE_STOCK_CONFIG||{}).API_URL||'';
-  var BUILD='202612291551';
+  var BUILD='202612301051';
   window.NE_GH={ build:BUILD, api:!!API, hooks:{} };
   function err_(m){ var e=new Error(m); e.name='ScriptError'; return e; }
   function call(fn,args,ok,fail,uo){
@@ -7149,9 +7149,9 @@ html.ne-phone #stkBody th:nth-child(5),html.ne-phone #stkBody td:nth-child(5),ht
 
 <!-- NE STOCK PLUS 5: photo - Camera ke Gallery, pachhi crop / ghumavo -->
 <style>
-#nsPk,#nsCr{position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
-#nsPk .sh{background:var(--card,#fff);width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px 14px 22px;position:relative}
-#nsPk .sh b{display:block;font-size:15px;margin-bottom:12px}
+#nsPk,#nsCr,#nsUf{position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+#nsPk .sh,#nsUf .sh{background:var(--card,#fff);width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px 14px 22px;position:relative}
+#nsPk .sh b,#nsUf .sh b{display:block;font-size:15px;margin-bottom:12px}
 #nsPk .op{display:flex;gap:10px}
 #nsPk .op button{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px;border-radius:12px;border:1px solid var(--line,#ddd);background:transparent;color:inherit;font-size:14px;font-weight:600}
 #nsPk .op svg{width:28px;height:28px;color:#1e8e3e}
@@ -7170,6 +7170,15 @@ html.ne-phone #stkBody th:nth-child(5),html.ne-phone #stkBody td:nth-child(5),ht
 #nsCr .bar{display:flex;gap:8px;padding:10px 12px 16px}
 #nsCr .bar button{flex:1;padding:13px 6px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font-size:14px;font-weight:600}
 #nsCr .bar button.ok{background:#1e8e3e;border-color:#1e8e3e}
+#nsUf .sh label{display:block;font-size:12px;color:var(--dim,#666);margin:10px 0 4px}
+#nsUf .sh select,#nsUf .sh input[type=text]{width:100%;box-sizing:border-box}
+#nsUf .ck{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:10px}
+#nsUf .ck input{width:20px;height:20px;flex:none;margin-top:1px}
+#nsUf .msg{font-size:13px;margin-top:8px;line-height:1.4}
+#nsUf .warn{color:#b45309}
+#nsUf .go{margin-top:14px;width:100%;padding:13px;border:none;border-radius:10px;background:#1e8e3e;color:#fff;font-size:15px;font-weight:700}
+#nsUf .go:disabled{background:#a9d4b5}
+#nsUfBtn{margin-top:8px}
 </style>
 <script>
 (function(){
@@ -7276,6 +7285,64 @@ html.ne-phone #stkBody th:nth-child(5),html.ne-phone #stkBody td:nth-child(5),ht
       requestAnimationFrame(draw);
     }
   }
+
+  // ---------- 4. Unit sudharo (fakt owner) ----------
+  function esc2(x){ return String(x==null?'':x).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function isOwner(){ return typeof U!=='undefined' && U && String(U.role||'').toUpperCase()==='OWNER'; }
+  function ufClose(){ var p=document.getElementById('nsUf'); if(p) p.remove(); }
+  function ufOpen(sku){
+    var G=window.NE_GH; if(!G || !G.raw) return;
+    var it=(typeof itemBy_==='function' && itemBy_(sku))||{};
+    ufClose(); var p=document.createElement('div'); p.id='nsUf';
+    p.innerHTML='<div class="sh"><button class="nsX2" type="button" aria-label="Bandh">&#10005;</button><b>Unit sudharo</b>'+
+      '<div class="msg">'+esc2(it.name||sku)+' &middot; '+esc2(sku)+'</div><div class="msg" id="nsUfBody">Tapasu chhu...</div></div>';
+    document.body.appendChild(p);
+    p.onclick=function(e){ if(e.target===p) ufClose(); };
+    p.querySelector('.nsX2').onclick=ufClose;
+    G.raw('ln8UnitInfo',[U,sku],function(r){ ufPaint(sku,it,r); },function(e){ var b=document.getElementById('nsUfBody'); if(b) b.textContent=(e&&e.message)||'Tapasi na shakayu'; });
+  }
+  function ufPaint(sku,it,r){
+    var b=document.getElementById('nsUfBody'); if(!b) return;
+    var opts=(r.units||[]).filter(function(u){ return u!==r.unit; });
+    var h='Atyare unit: <b>'+esc2(r.unit||'-')+'</b>'+
+      '<label>Navo unit</label><select id="nsUfSel"><option value="">-- pasand karo --</option>'+opts.map(function(u){ return '<option>'+esc2(u)+'</option>'; }).join('')+'<option value="*">Biju lakho...</option></select>'+
+      '<input type="text" id="nsUfTxt" placeholder="Dakhla: Mtr" maxlength="12" style="display:none;margin-top:6px">';
+    if(r.live>0){
+      h+='<div class="msg warn">Aa item ni '+r.live+' chalu entry chhe. App juna aankda badalti nathi, fakt unit nu naam badlay.</div>'+
+        '<div class="ck"><input type="checkbox" id="nsUfOk"><span>Juna aankda navi unit ma j chhe (fakt unit nu naam khotu hatu)</span></div>'+
+        '<label>Karan</label><input type="text" id="nsUfWhy" maxlength="200" placeholder="Dakhla: wire meter ma ganyo hato">';
+    } else {
+      h+='<div class="msg">Aa item ni koi chalu entry nathi'+(r.reversed?' ('+r.reversed+' uldi kareli)':'')+', etle unit sidho badlay.</div>';
+    }
+    if(r.recipes>0) h+='<div class="msg">'+r.recipes+' recipe ma aa item chhe. Recipe na aankda have navi unit ma gansase.</div>';
+    h+='<button type="button" class="go" id="nsUfGo" disabled>Unit badlo</button>';
+    b.innerHTML=h;
+    var sel=document.getElementById('nsUfSel'), txt=document.getElementById('nsUfTxt'), ok=document.getElementById('nsUfOk'), why=document.getElementById('nsUfWhy'), go=document.getElementById('nsUfGo');
+    function val(){ return sel.value==='*'?txt.value.trim():sel.value; }
+    function chk(){ var v=val(); go.disabled=!(v && v!==r.unit && (!(r.live>0) || (ok.checked && why.value.trim().length>=3))); go.textContent=v?('Unit '+(r.unit||'-')+' thi '+v+' karo'):'Unit badlo'; }
+    sel.onchange=function(){ txt.style.display=sel.value==='*'?'block':'none'; chk(); };
+    [txt,why].forEach(function(x){ if(x) x.oninput=chk; }); if(ok) ok.onchange=chk;
+    go.onclick=function(){
+      var v=val(); go.disabled=true; go.textContent='Save thay chhe...';
+      window.NE_GH.raw('ln8UnitFix',[U,sku,v,r.live>0?'SAME':'',why?why.value.trim():''],function(res){
+        if(it) it.unit=res.unit;
+        ufClose(); T('Unit '+(res.old||r.unit)+' thi '+res.unit+' thayo',true);
+        if(typeof openCard==='function') openCard(sku);
+      },function(e){ T((e&&e.message)||'Save na thayu'); chk(); });
+    };
+  }
+  function ufBtn(){
+    var body=document.getElementById('cardBody'); if(!body || !isOwner() || typeof CARD==='undefined' || !CARD || body.querySelector('#nsUfBtn')) return;
+    var host=body.querySelector('#n2Card')||body.querySelector('.card'); if(!host) return;
+    var b=document.createElement('button'); b.type='button'; b.id='nsUfBtn'; b.className='btn2 btn-sm';
+    b.style.cssText='display:inline-block;width:auto;padding:8px 12px;margin-left:6px';
+    b.textContent='Unit sudharo ('+((typeof itemBy_==='function'&&(itemBy_(CARD.code)||{}).unit)||CARD.unit||'-')+')';
+    b.onclick=function(){ ufOpen(CARD.code); };
+    var lab=host.querySelector('label.btn2'); if(lab && lab.parentNode) lab.parentNode.insertBefore(b, lab.nextSibling); else host.appendChild(b);
+  }
+  safe(function(){ var cb=document.getElementById('cardBody'); if(cb) new MutationObserver(function(){ safe(ufBtn); }).observe(cb,{childList:true,subtree:true}); });
+  window.__nsUnitFix=ufOpen;
+
   window.__nsPick=pick; window.__nsCrop=crop;
 
   // ---------- 3. Item card no "Photo leva / badlo" ----------

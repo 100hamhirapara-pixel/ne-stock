@@ -11,14 +11,14 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<script src="config.js?v=202612301051"></script>
+<script src="config.js?v=202612301126"></script>
 <script>
 /* ===== NE Stock GitHub app: google.script.run -> NE Stock API (fetch) =====
    Screen e j chhe je Apps Script ma chhe. Fakt server sathe vaat fetch thi thay chhe.
    Server: NE_GhApp.gs (doPost, app:'ne-stock'). PIN e j, niyam server na j. */
 (function(){
   var API=(window.NE_STOCK_CONFIG||{}).API_URL||'';
-  var BUILD='202612301051';
+  var BUILD='202612301126';
   window.NE_GH={ build:BUILD, api:!!API, hooks:{} };
   function err_(m){ var e=new Error(m); e.name='ScriptError'; return e; }
   function call(fn,args,ok,fail,uo){
@@ -7342,6 +7342,56 @@ html.ne-phone #stkBody th:nth-child(5),html.ne-phone #stkBody td:nth-child(5),ht
   }
   safe(function(){ var cb=document.getElementById('cardBody'); if(cb) new MutationObserver(function(){ safe(ufBtn); }).observe(cb,{childList:true,subtree:true}); });
   window.__nsUnitFix=ufOpen;
+
+
+  // ---------- 5. Entry register: kone mate (Customer, EPC site, Supplier...) ----------
+  var WHO='ALL', WHO_L=[['ALL','Badha'],['CUSTOMER','Customer'],['SITE','EPC site'],['SUPPLIER','Supplier'],['CONTRACTOR','Contractor'],['SERVICE','Service'],['IN','Andar nu']];
+  function whoOf(g){
+    if(g.site) return 'SITE';
+    var t=(typeof ptype_==='function' && g.party)?ptype_(g.party):'';
+    if(/CUSTOMER/.test(t)) return 'CUSTOMER';
+    if(t==='SITE') return 'SITE';
+    if(t==='SUPPLIER') return 'SUPPLIER';
+    if(t==='CONTRACTOR'||t==='VENDOR') return 'CONTRACTOR';
+    if(t==='SERVICE') return 'SERVICE';
+    if(!g.party) return 'IN';
+    return 'OTHER';
+  }
+  function whoApply(){
+    var body=document.getElementById('actBody'); if(!body || typeof ACT==='undefined') return;
+    var cnt={ALL:0}; ACT.forEach(function(g){ var k=whoOf(g); cnt[k]=(cnt[k]||0)+1; cnt.ALL++; });
+    var bar=document.getElementById('nsWho');
+    if(!bar){ bar=document.createElement('div'); bar.id='nsWho'; bar.className='tabs';
+      var rp=document.getElementById('regPeriods'); if(rp && rp.parentNode) rp.parentNode.insertBefore(bar, rp.nextSibling); else return; }
+    bar.innerHTML=WHO_L.filter(function(w){ return w[0]==='ALL' || cnt[w[0]] || w[0]===WHO; }).map(function(w){
+      return '<div class="tab'+(WHO===w[0]?' on':'')+'" data-w="'+w[0]+'">'+w[1]+' <b>'+(cnt[w[0]]||0)+'</b></div>'; }).join('');
+    bar.querySelectorAll('[data-w]').forEach(function(t){ t.onclick=function(){ WHO=t.dataset.w; whoApply(); }; });
+    var i=-1, kids=Array.prototype.slice.call(body.children), shown=0;
+    kids.forEach(function(el){
+      if(!el.classList.contains('card') || !ACT.length) return;
+      i++; var g=ACT[i]; var on=(WHO==='ALL' || (g && whoOf(g)===WHO)); el.style.display=on?'':'none'; if(on) shown++;
+    });
+    // tarikh nu mathalu: niche koi card dekhay to j
+    kids.forEach(function(el,j){
+      if(el.classList.contains('card')) return;
+      var vis=false; for(var k=j+1;k<kids.length && kids[k].classList.contains('card');k++) if(kids[k].style.display!=='none'){ vis=true; break; }
+      el.style.display=(vis||!ACT.length)?'':'none';
+    });
+    var nm=document.getElementById('nsWhoNone');
+    if(WHO!=='ALL' && !shown){ if(!nm){ nm=document.createElement('div'); nm.id='nsWhoNone'; nm.className='card'; nm.style.cssText='text-align:center;color:var(--dim)'; body.appendChild(nm); }
+      nm.textContent='Aa samay ma aa prakar ni koi entry nathi'; nm.style.display=''; }
+    else if(nm) nm.remove();
+    var sum=document.getElementById('regSum');
+    if(sum && typeof REG!=='undefined' && REG && REG.total>ACT.length){
+      var note=document.getElementById('nsWhoNote'); if(!note){ note=document.createElement('div'); note.id='nsWhoNote'; note.className='sub2'; note.style.margin='0 2px 8px'; sum.parentNode.insertBefore(note,sum.nextSibling); }
+      note.textContent=WHO==='ALL'?'':'Filter chhelli '+ACT.length+' entry ma j chhe. Juni mate tarikh nani karo.';
+    }
+  }
+  if(typeof window.renderAct==='function'){
+    var _ra=window.renderAct;
+    window.renderAct=function(){ var r=_ra.apply(this,arguments); safe(whoApply); return r; };
+  }
+  window.__nsWhoOf=whoOf;
 
   window.__nsPick=pick; window.__nsCrop=crop;
 

@@ -11,14 +11,14 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<script src="config.js?v=202612301126"></script>
+<script src="config.js?v=202612311230"></script>
 <script>
 /* ===== NE Stock GitHub app: google.script.run -> NE Stock API (fetch) =====
    Screen e j chhe je Apps Script ma chhe. Fakt server sathe vaat fetch thi thay chhe.
    Server: NE_GhApp.gs (doPost, app:'ne-stock'). PIN e j, niyam server na j. */
 (function(){
   var API=(window.NE_STOCK_CONFIG||{}).API_URL||'';
-  var BUILD='202612301126';
+  var BUILD='202612311230';
   window.NE_GH={ build:BUILD, api:!!API, hooks:{} };
   function err_(m){ var e=new Error(m); e.name='ScriptError'; return e; }
   function call(fn,args,ok,fail,uo){
@@ -5376,7 +5376,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     [/rate baaki|no rate/, 'Entry ma rate baaki'],
     [/modi entry/, 'Moda nondhayeli entry'],
     [/bahar maal/, 'Site / contractor par maal'],
-    [/bill vagar/, 'Vyapar bill no baaki'],
+    [/bill vagar/, 'Bill no baaki'],
     [/value|kimat/, 'Godown na maal ni kimat']
   ];
   function lblOf(c){ var l=c.querySelector('span:not(.n6do),.l'); return l?l.textContent.trim().toLowerCase():''; }
@@ -5827,11 +5827,11 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
   window.__n7Bill=function(){
     var d=BL.d||{pending:[]}, L=d.pending;
     var h='<div style="font-weight:700;font-size:16px">Bill vagar challan</div>'+
-      '<div class="sub2" style="margin:8px 0">Customer ne maal gayu, pan Vyapar bill no nondhayo nathi. Kul '+L.length+', bill thayela '+(d.done||0)+'.</div>';
+      '<div class="sub2" style="margin:8px 0">Customer ne maal gayu, pan bill no nondhayo nathi. Kul '+L.length+', bill thayela '+(d.done||0)+'.</div>';
     h+=L.length? L.map(function(p,i){
-      return '<div class="n7row"><div class="t">'+E(p.ch)+' &middot; '+E(p.to)+'</div>'+
+      return '<div class="n7row"><div class="t nsChLink" role="button" data-ch="'+E(p.ch)+'" onclick="__nsChOpen(this.dataset.ch)">'+E(p.ch)+' &middot; '+E(p.to)+' <span class="nsChGo">Challan &rsaquo;</span></div>'+
         '<div class="s">'+E(p.date)+' ('+p.days+' divas) &middot; '+(p.ref?'Ref '+E(p.ref)+' &middot; ':'')+p.items+' item, '+p.qty+' qty</div>'+
-        (d.canSet? '<div class="f"><input id="n7b'+i+'" placeholder="Vyapar bill no"><button class="btn btn-sm" onclick="__n7SetBill('+i+')">Save</button></div>' : '')+'</div>';
+        (d.canSet? '<div class="f"><input id="n7b'+i+'" placeholder="Bill no."><button class="btn btn-sm" onclick="__n7SetBill('+i+')">Save</button></div>' : '')+'</div>';
     }).join('') : '<div class="sub2">Badha challan nu bill thai gayu chhe.</div>';
     if(!d.canSet && L.length) h+='<div class="sub2" style="margin-top:8px">Bill no accounts / owner bhare.</div>';
     h+='<div style="height:10px"></div><button class="btn2" onclick="closeModal()">Done</button>';
@@ -5839,7 +5839,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
   };
   window.__n7SetBill=function(i){
     var p=(BL.d&&BL.d.pending||[])[i], inp=el('n7b'+i); if(!p||!inp) return;
-    var v=inp.value.trim(); if(v.length<2){ T('Vyapar bill no lakho'); inp.focus(); return; }
+    var v=inp.value.trim(); if(v.length<2){ T('Bill no lakho'); inp.focus(); return; }
     inp.disabled=true;
     srv('ln6SetBill',[U,p.ch,v,''],function(){
       T(p.ch+': bill '+v+' nondhayo',true);
@@ -5896,7 +5896,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     h+='<div class="n7fl"><label>Customer *</label><select id="n7sP"><option value="">Pasand karo</option>'+
       cl.map(function(p){ return '<option value="'+E(p.code)+'">'+E(p.name)+'</option>'; }).join('')+'</select>'+
       (cl.length?'':'<div class="n7warn">Customer party nathi. Pehla Party ma customer umero.</div>')+
-      '<label>PI / Vyapar bill no</label><input id="n7sR" placeholder="jem ke SI-2627-003">'+
+      '<label>PI / Bill no.</label><input id="n7sR" placeholder="jem ke SI-2627-003">'+
       '<label>Tarikh</label><input type="date" id="n7sD" max="'+today+'" value="'+today+'">'+
       '<label>Maal kevi rite gayu *</label><select id="n7sH" onchange="__n7SellHow()">'+
         '<option value="HAND"'+(con?'':' selected')+'>Ahiya j aapyu / customer pote lai gaya</option>'+
@@ -7179,6 +7179,9 @@ html.ne-phone #stkBody th:nth-child(5),html.ne-phone #stkBody td:nth-child(5),ht
 #nsUf .go{margin-top:14px;width:100%;padding:13px;border:none;border-radius:10px;background:#1e8e3e;color:#fff;font-size:15px;font-weight:700}
 #nsUf .go:disabled{background:#a9d4b5}
 #nsUfBtn{margin-top:8px}
+.nsChLink{cursor:pointer;color:#17612f}
+.nsChLink:active{opacity:.6}
+.nsChGo{display:inline-block;margin-left:6px;font-size:12px;font-weight:700;color:#fff;background:#1e8a3c;border-radius:12px;padding:2px 9px;vertical-align:middle}
 </style>
 <script>
 (function(){
@@ -7392,6 +7395,24 @@ html.ne-phone #stkBody th:nth-child(5),html.ne-phone #stkBody td:nth-child(5),ht
     window.renderAct=function(){ var r=_ra.apply(this,arguments); safe(whoApply); return r; };
   }
   window.__nsWhoOf=whoOf;
+
+
+
+  // ---------- 6. Bill vagar challan: naam par click = challan sidhu khule ----------
+  window.__nsChOpen=function(ch){
+    if(!ch) return;
+    T('Challan '+ch+' kholu chhu...');
+    window.NE_GH.raw('ln8ChallanByNo',[U,ch],function(c){
+      if(!c){ T('Challan '+ch+' malyo nahi'); return; }
+      showChallan_(c,false);
+      safe(function(){
+        var mb=document.getElementById('modalBody'); if(!mb) return;
+        var b=document.createElement('button'); b.className='btn2'; b.style.marginBottom='8px';
+        b.textContent='\u2039 Bill vagar challan yadi'; b.onclick=function(){ window.__n7Bill(); };
+        var last=mb.querySelector('button:last-of-type'); if(last) mb.insertBefore(b,last); else mb.appendChild(b);
+      });
+    },function(e){ T((e&&e.message)||String(e)); });
+  };
 
   window.__nsPick=pick; window.__nsCrop=crop;
 
